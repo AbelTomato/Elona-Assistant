@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 
 from elona.geometry import Frame, Viewport
-from elona.models import LOGICAL_W
-from elona.vision import TemplateError, Templates
+from elona.models import LOGICAL_W, Hit, Observation, Word
+from elona.vision import PHASES, PROBE, PhaseSpec, TemplateError, Templates, Vision
 
 ASSETS = "assets"
 
@@ -368,3 +368,139 @@ def test_direction_inferred_from_dpad_name(tmp_path):
 
 def test_asset_space_constant_matches_config():
     assert LOGICAL_W == 1600
+
+
+# ---------- 阶段采样（Vision.see） ----------
+
+
+class FakeOcr:
+    """只回填固定词的假 OCR，记录被问到的区域。"""
+
+    def __init__(self, words):
+        self.words = words
+        self.calls = []
+
+    def read(self, image, *, box=None, min_score=0.5):
+        self.calls.append(box)
+        return list(self.words)
+
+
+def see_assets(tmp_path, extra_entries=None):
+    """两个阶段的资产：alpha 查 a.png / b.png，beta 查 b.png。"""
+    a, b = patch(seed=11), patch(seed=12)
+    img = canvas()
+    paste(img, a, 200, 200)
+    entries = {
+        "alpha_tpl": spec("a.png", (150, 150, 500, 400)),
+        "beta_tpl": spec("b.png", (600, 600, 1000, 850)),
+    }
+    entries.update(extra_entries or {})
+    assets = build(tmp_path, entries, {"a.png": a, "b.png": b})
+    return Templates(assets).load(), frame_of(img)
+
+
+def test_see_only_samples_phase_subset(tmp_path):
+    templates, frame = see_assets(tmp_path)
+    phases = {
+        "alpha": PhaseSpec(name="alpha", templates=("alpha_tpl",)),
+        "beta": PhaseSpec(name="beta", templates=("beta_tpl",)),
+    }
+    vision = Vision(templates, phases=phases)
+
+    obs = vision.see(frame, phase_hint="alpha")
+    assert list(obs.hits) == ["alpha_tpl"]
+    assert obs.phase == "alpha"
+    assert obs.viewport == (0, 0, 1600, 900)
+    assert obs.ts > 0
+
+
+def test_see_unknown_phase_falls_back_to_probe(tmp_path):
+    templates, frame = see_assets(tmp_path)
+    vision = Vision(templates, phases={"alpha": PhaseSpec(name="alpha", templates=("alpha_tpl",))})
+
+    obs = vision.see(frame, phase_hint="nowhere")
+    assert obs.unreadable[0] == "phase:nowhere"
+    # PROBE 里的模板这份资产没有，必须报出来而不是静默返回空
+    assert all(item.startswith("template:") for item in obs.unreadable[1:])
+
+
+def test_see_reports_template_missing_from_bundle(tmp_path):
+    templates, frame = see_assets(tmp_path)
+    phases = {"alpha": PhaseSpec(name="alpha", templates=("alpha_tpl", "ghost"))}
+    obs = Vision(templates, phases=phases).see(frame, phase_hint="alpha")
+    assert "template:ghost" in obs.unreadable
+
+
+def test_see_flags_follow_hits(tmp_path):
+    templates, frame = see_assets(tmp_path)
+    phases = {
+        "alpha": PhaseSpec(
+            name="alpha",
+            templates=("alpha_tpl", "beta_tpl"),
+            flags=(("has_alpha", "alpha_tpl"), ("has_beta", "beta_tpl")),
+        )
+    }
+    obs = Vision(templates, phases=phases).see(frame, phase_hint="alpha")
+    assert obs.flags == {"has_alpha": True, "has_beta": False}
+
+
+def test_see_reads_text_regions(tmp_path):
+    templates, frame = see_assets(tmp_path)
+    words = [Word(text="韦尔尼斯", box=(600, 40, 760, 70), score=0.93)]
+    ocr = FakeOcr(words)
+    phases = {"alpha": PhaseSpec(name="alpha", templates=("alpha_tpl",), text=((0, 0, 1600, 120),))}
+    obs = Vision(templates, ocr, phases=phases).see(frame, phase_hint="alpha")
+
+    assert [w.text for w in obs.words] == ["韦尔尼斯"]
+    assert obs.text() == "韦尔尼斯"
+    assert ocr.calls == [(0, 0, 1600, 120)]
+    assert "ocr" not in obs.unreadable
+
+
+def test_see_marks_missing_ocr_without_crashing(tmp_path):
+    templates, frame = see_assets(tmp_path)
+    phases = {"alpha": PhaseSpec(name="alpha", templates=("alpha_tpl",), text=((0, 0, 1600, 120),))}
+    obs = Vision(templates, phases=phases).see(frame, phase_hint="alpha")
+    assert obs.words == []
+    assert "ocr" in obs.unreadable
+
+
+def test_see_only_narrows_and_skips_ocr(tmp_path):
+    templates, frame = see_assets(tmp_path)
+    ocr = FakeOcr([Word(text="不该被读", box=(0, 0, 10, 10))])
+    phases = {
+        "alpha": PhaseSpec(
+            name="alpha", templates=("alpha_tpl", "beta_tpl"), text=((0, 0, 1600, 120),)
+        )
+    }
+    obs = Vision(templates, ocr, phases=phases).see(frame, phase_hint="alpha", only=["alpha_tpl"])
+
+    assert list(obs.hits) == ["alpha_tpl"]
+    assert ocr.calls == []
+    assert obs.words == []
+
+
+def test_observation_roundtrip():
+    obs = Observation(
+        phase="map",
+        viewport=(0, 0, 2225, 1035),
+        hits={"hud": [Hit(name="hud", score=0.91, box=(0, 0, 10, 10), anchor=(4, 5))]},
+        words=[Word(text="托马特", box=(1, 2, 30, 40), score=0.8)],
+        flags={"hud": True},
+        unreadable=["ocr"],
+        ts=1.5,
+    )
+    again = Observation.from_dict(obs.to_dict())
+    assert again.to_dict() == obs.to_dict()
+
+
+def test_phase_sets_match_real_assets():
+    """阶段表里点到的模板必须都在资产里，且每个模板都归属至少一个阶段。"""
+    templates = Templates(ASSETS).load()
+    used = set()
+    for phase, phase_spec in PHASES.items():
+        unknown = [n for n in phase_spec.templates if n not in templates.specs]
+        assert not unknown, f"{phase} 引用了不存在的模板：{unknown}"
+        used.update(phase_spec.templates)
+    assert set(PROBE) <= set(templates.specs)
+    assert used == set(templates.specs), f"未归入阶段的模板：{sorted(set(templates.specs) - used)}"

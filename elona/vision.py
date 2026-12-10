@@ -12,11 +12,14 @@ anchor(可点偏移)、direction、role、kind、city、region。
   因此不需要给模板标贴边类别，也不必猜居中偏移是不是 extra_w/2。
 - 阈值默认取配置，调用方可覆盖（降级重试时放宽）。`match` 只返回过阈值的结果，
   `best` 不看阈值，给自检与调参用。
+- `Vision.see` 按阶段取模板子集，一次采样产出一份 `Observation`。阶段名由策略侧给
+  （阶段机自己知道该查什么），这里不做跨阶段识别，也不扫全量。
 """
 
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -24,7 +27,7 @@ import cv2
 import numpy as np
 
 from .geometry import Frame
-from .models import LOGICAL_H, LOGICAL_W, Hit, Observation
+from .models import LOGICAL_H, LOGICAL_W, Hit, Observation, Word
 
 DEFAULT_THRESHOLD = 0.9
 DIRECTIONS = ("up", "down", "left", "right")
@@ -313,13 +316,310 @@ def _direction_of(name: str, entry: dict) -> str | None:
     return None
 
 
-class Vision:
-    """感知门面：模板 + OCR 合成一帧 Observation。"""
+@dataclass(frozen=True, slots=True)
+class PhaseSpec:
+    """一个阶段要采样的模板集合，以及要读的文字区域。
 
-    def __init__(self, templates: Templates, ocr=None) -> None:
+    `templates` 是该阶段**可能出现在屏幕上**的模板。别的阶段的模板不查——不只是在
+    省时间：34 条带掩膜的模板在无关场景里也能给 0.98（室内地板花纹命中
+    `facility_exit_green_top`），跨阶段查询等于自己制造伪命中。
+    """
+
+    name: str
+    templates: tuple[str, ...]
+    flags: tuple[tuple[str, str], ...] = ()  # 标记名 → 模板名，命中即 True
+    text: tuple[tuple[int, int, int, int], ...] = ()  # OCR 区域（逻辑坐标）
+
+
+# 阶段集合与 `models.Observation.phase` 同名：map → enter → battle → settle → exit → refresh。
+# 划分依据是模板的 role / kind / city 语义，属于**暂定**分类：真实帧覆盖各阶段后，
+# 应按“哪些模板当时确实出现在屏幕上”重新裁一遍，现在别当成结论。
+PHASES: dict[str, PhaseSpec] = {
+    "map": PhaseSpec(
+        name="map",
+        templates=(
+            "world_map",
+            "settlement",
+            "portal",
+            "world_portal",
+            "tomat_world_portal",
+            "exit_shortcut",
+            "hud",
+            "hud_toggle",
+            "dpad_up_arrow",
+            "quest_tracker_open",
+            "quest_tracker_collapsed",
+            "region_south",
+            "region_north",
+            "city_local_footer",
+            "city_local_close",
+            "city_map_卡普尔港",
+            "city_map_韦尔尼斯",
+            "city_map_帕罗米亚",
+            "city_map_特尔斐",
+            "city_map_约恩村",
+            "city_map_鲁米艾斯特",
+            "city_map_托马特",
+            "city_map_莱茵斯赫尔",
+            "city_scene_托马特",
+            "city_scene_托马特_roof",
+            "city_scene_韦尔尼斯",
+            "scene_player",
+            "scene_player_left",
+            "scene_player_top",
+            "scene_player_top_left",
+            "scene_player_profile_left",
+            "scene_player_profile_right",
+        ),
+        flags=(
+            ("hud", "hud"),
+            ("dpad", "dpad_up_arrow"),
+            ("city_panel", "city_local_footer"),
+            ("quest_open", "quest_tracker_open"),
+            ("world_map_open", "world_map"),
+        ),
+        text=((0, 0, 1600, 120),),
+    ),
+    "enter": PhaseSpec(
+        name="enter",
+        templates=(
+            "entrance_forest",
+            "entrance_forest_crown",
+            "entrance_castle",
+            "entrance_castle_dpad",
+            "entrance_cave",
+            "entrance_tower",
+            "entrance_tower_top",
+            "encounter_arrow",
+            "encounter_wild",
+            "npc_goodbye",
+            "npc_walkaway",
+            "portal",
+            "hud",
+            "dpad_up_arrow",
+            "scene_player_indoor",
+            "scene_player_indoor_left",
+        ),
+        flags=(("dpad", "dpad_up_arrow"), ("hud", "hud")),
+        text=((0, 0, 1600, 140),),
+    ),
+    "battle": PhaseSpec(
+        name="battle",
+        templates=(
+            "battle_setup",
+            "battle_melee",
+            "battle_ranged",
+            "battle_checked",
+            "battle_unchecked",
+            "bandit_resist",
+            "bandit_curse",
+            "orc_fight",
+            "encounter_wild",
+            "spell_list_title",
+            "spell_list_close",
+            "scene_actor_star_red",
+            "scene_player_visible_orb_left",
+            "scene_player_visible_orb_right",
+        ),
+        flags=(
+            ("setup", "battle_setup"),
+            ("melee", "battle_melee"),
+            ("ranged", "battle_ranged"),
+            ("spell_list", "spell_list_title"),
+        ),
+        text=((0, 600, 1600, 900),),
+    ),
+    "settle": PhaseSpec(
+        name="settle",
+        templates=(
+            "facility_title",
+            "facility_close",
+            "facility_read",
+            "facility_report_fold",
+            "facility_help_title",
+            "facility_help_close",
+            "facility_transfer_confirm",
+            "facility_cross_confirm",
+            "facility_discard_warning",
+            "facility_charge_title",
+            "facility_charge_coin",
+            "inventory_close",
+            "backpack_handle",
+            "backpack_safe",
+            "wardrobe_hanger",
+            "travel_confirm_title",
+            "travel_reminder_label",
+            "travel_reminder_checked",
+            "travel_reminder_unchecked",
+            "scene_completion_star",
+        ),
+        flags=(
+            ("facility", "facility_title"),
+            ("report", "facility_report_fold"),
+            ("help", "facility_help_title"),
+            ("confirm", "facility_transfer_confirm"),
+        ),
+        text=((300, 200, 1300, 700),),
+    ),
+    "exit": PhaseSpec(
+        name="exit",
+        templates=(
+            "facility_exit_arc",
+            "facility_exit_green_down",
+            "facility_exit_green_right",
+            "facility_exit_green_top",
+            "facility_exit_pale_down",
+            "exit_down_partial",
+            "exit_shortcut",
+            "city_exit_up",
+            "city_exit_down",
+            "city_exit_left",
+            "city_exit_right",
+            "city_exit_white_up",
+            "city_exit_white_down",
+            "city_exit_white_left",
+            "city_exit_white_right",
+            "city_local_exit_up",
+            "city_local_exit_down",
+            "city_local_exit_left",
+            "city_local_exit_right",
+            "dpad_up_arrow",
+            "hud",
+            "map_close",
+            "map_player",
+        ),
+        flags=(("dpad", "dpad_up_arrow"), ("map_open", "map_player")),
+        text=(),
+    ),
+    "refresh": PhaseSpec(
+        name="refresh",
+        templates=(
+            "refresh_title",
+            "refresh_title_north",
+            "refresh_warning",
+            "refresh_close",
+            "refresh_close_north",
+            "refresh_button",
+            "refresh_notice",
+            "loading_text",
+            "video_title",
+            "video_close",
+            "opacity_title",
+            "system_title",
+            "operation_title",
+            "operation_close",
+            "menu_settings",
+            "menu_close",
+            "menu_launcher",
+            "classic_selected",
+            "ui_close",
+        ),
+        flags=(
+            ("refresh_panel", "refresh_title"),
+            ("refresh_warning", "refresh_warning"),
+            ("loading", "loading_text"),
+        ),
+        text=((300, 150, 1300, 750),),
+    ),
+}
+
+# 阶段未知时的兜底探测集：只用跨阶段都可靠的模板，扫完就能判断自己在哪。
+PROBE: tuple[str, ...] = (
+    "hud",
+    "dpad_up_arrow",
+    "city_local_footer",
+    "facility_title",
+    "refresh_title",
+    "battle_setup",
+)
+UNKNOWN_PHASE = PhaseSpec(name="unknown", templates=PROBE, flags=(("hud", "hud"),))
+
+
+class Vision:
+    """感知门面：模板 + OCR 合成一帧 Observation。
+
+    一次 `see` 只采**一个阶段**的模板子集：实测全量 117 条在真实帧上要 7.5s，
+    按阶段裁剪后才可能进实时循环；而且跨阶段查询会把掩膜模板的伪命中带进来。
+    """
+
+    def __init__(
+        self,
+        templates: Templates,
+        ocr=None,
+        *,
+        phases: dict[str, PhaseSpec] | None = None,
+    ) -> None:
         self.templates = templates
         self.ocr = ocr
+        self.phases = PHASES if phases is None else dict(phases)
 
-    def see(self, frame: Frame, *, phase_hint: str = "unknown") -> Observation:
-        """产出一帧 Observation：命中的模板、可读文字、不可读项清单。"""
-        raise NotImplementedError
+    def spec(self, phase: str) -> PhaseSpec:
+        """阶段名 → 采样方案。未知阶段退回 `PROBE`，由 `unreadable` 标记出来。"""
+        return self.phases.get(phase, UNKNOWN_PHASE)
+
+    def see(
+        self,
+        frame: Frame,
+        *,
+        phase_hint: str = "unknown",
+        only: list[str] | None = None,
+    ) -> Observation:
+        """产出一帧 Observation：命中的模板、可读文字、读不出来的项。
+
+        `phase_hint` 由策略侧传入（阶段机自己知道该查什么），这里不做阶段识别：
+        识别需要跨阶段扫全量，和“按阶段裁剪”自相矛盾。`only` 用于临时收窄到几个
+        模板（例如只想知道“关闭按钮还在不在”），此时不读文字。
+        """
+        spec = self.spec(phase_hint)
+        names = tuple(only) if only is not None else spec.templates
+        hits, missing = self._sample(frame, names)
+        unreadable = [f"template:{n}" for n in missing]
+        if phase_hint not in self.phases:
+            unreadable.insert(0, f"phase:{phase_hint}")
+
+        words: list[Word] = []
+        if only is None:
+            words, ocr_problem = self._read(frame, spec)
+            if ocr_problem:
+                unreadable.append(ocr_problem)
+
+        flags = {flag: name in hits for flag, name in spec.flags if name in names}
+        return Observation(
+            phase=phase_hint,
+            viewport=(frame.viewport.x, frame.viewport.y, frame.viewport.w, frame.viewport.h),
+            hits=hits,
+            words=words,
+            flags=flags,
+            unreadable=unreadable,
+            ts=time.time(),
+        )
+
+    def _sample(
+        self, frame: Frame, names: tuple[str, ...]
+    ) -> tuple[dict[str, list[Hit]], list[str]]:
+        """逐个匹配，返回命中表和“配置里点名但资产里没有”的名字。"""
+        hits: dict[str, list[Hit]] = {}
+        missing: list[str] = []
+        for name in names:
+            if name not in self.templates.specs:
+                missing.append(name)
+                continue
+            found = self.templates.match(frame, name)
+            if found:
+                hits[name] = found
+        return hits, missing
+
+    def _read(self, frame: Frame, spec: PhaseSpec) -> tuple[list[Word], str]:
+        """读阶段的文字区域。返回 (词, 问题)；问题为空表示读成功或本来不需要读。
+
+        `Ocr.read` 收到的是逻辑画布，`box` 只裁剪，返回的坐标仍是逻辑坐标——所以
+        这里不做二次偏移。
+        """
+        if not spec.text:
+            return [], ""
+        if self.ocr is None:
+            return [], "ocr"
+        words: list[Word] = []
+        for box in spec.text:
+            words.extend(self.ocr.read(frame.logical, box=box))
+        return words, ""

@@ -27,7 +27,12 @@ class Ocr:
         box: tuple[int, int, int, int] | None = None,
         min_score: float = 0.5,
     ) -> list[Word]:
-        """读一块逻辑图（或整帧），返回按 y 再 x 排序的文字块。"""
+        """读一块逻辑图（或整帧），返回按 y 再 x 排序的文字块。
+
+        `box` 只用于裁剪，返回的 `Word.box` 始终是**传入图像**的坐标系。当前唯一
+        调用方 `vision.Vision._read` 传的是 `Frame.logical`，所以出来的就是逻辑坐标，
+        不需要再偏移——实现时别把裁剪偏移漏掉，也别在这里自己补。
+        """
         raise NotImplementedError
 
     def row(
