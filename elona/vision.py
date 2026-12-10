@@ -378,7 +378,7 @@ PHASES: dict[str, PhaseSpec] = {
             ("quest_open", "quest_tracker_open"),
             ("world_map_open", "world_map"),
         ),
-        text=((0, 0, 1600, 120),),
+        text=((0, 0, 1600, 240),),
     ),
     "enter": PhaseSpec(
         name="enter",
@@ -401,7 +401,7 @@ PHASES: dict[str, PhaseSpec] = {
             "scene_player_indoor_left",
         ),
         flags=(("dpad", "dpad_up_arrow"), ("hud", "hud")),
-        text=((0, 0, 1600, 140),),
+        text=((0, 0, 1600, 240),),
     ),
     "battle": PhaseSpec(
         name="battle",
@@ -563,12 +563,18 @@ class Vision:
         *,
         phase_hint: str = "unknown",
         only: list[str] | None = None,
+        read_text: bool = False,
+        text_box: tuple[int, int, int, int] | None = None,
     ) -> Observation:
         """产出一帧 Observation：命中的模板、可读文字、读不出来的项。
 
         `phase_hint` 由策略侧传入（阶段机自己知道该查什么），这里不做阶段识别：
         识别需要跨阶段扫全量，和“按阶段裁剪”自相矛盾。`only` 用于临时收窄到几个
-        模板（例如只想知道“关闭按钮还在不在”），此时不读文字。
+        模板（例如只想知道“关闭按钮还在不在”）。
+
+        `read_text` 默认关闭：一次典型识别 1.6–3.2s（1600×240 区域 3.2s、1600×900 整帧
+        2.9s），比模板匹配贵一个量级，只能按需读（列表类界面、需要确认提示语时）。
+        打开时读 `PhaseSpec.text`，或用 `text_box` 指定单个区域。
         """
         spec = self.spec(phase_hint)
         names = tuple(only) if only is not None else spec.templates
@@ -578,10 +584,10 @@ class Vision:
             unreadable.insert(0, f"phase:{phase_hint}")
 
         words: list[Word] = []
-        if only is None:
-            words, ocr_problem = self._read(frame, spec)
-            if ocr_problem:
-                unreadable.append(ocr_problem)
+        if read_text:
+            words, problem = self._read(frame, spec, text_box)
+            if problem:
+                unreadable.append(problem)
 
         flags = {flag: name in hits for flag, name in spec.flags if name in names}
         return Observation(
@@ -609,17 +615,23 @@ class Vision:
                 hits[name] = found
         return hits, missing
 
-    def _read(self, frame: Frame, spec: PhaseSpec) -> tuple[list[Word], str]:
-        """读阶段的文字区域。返回 (词, 问题)；问题为空表示读成功或本来不需要读。
+    def _read(
+        self,
+        frame: Frame,
+        spec: PhaseSpec,
+        text_box: tuple[int, int, int, int] | None,
+    ) -> tuple[list[Word], str]:
+        """读文字区域。返回 (词, 问题)；问题为空表示读成功。
 
         `Ocr.read` 收到的是逻辑画布，`box` 只裁剪，返回的坐标仍是逻辑坐标——所以
         这里不做二次偏移。
         """
-        if not spec.text:
-            return [], ""
+        regions = (text_box,) if text_box is not None else spec.text
+        if not regions:
+            return [], "text"
         if self.ocr is None:
             return [], "ocr"
         words: list[Word] = []
-        for box in spec.text:
+        for box in regions:
             words.extend(self.ocr.read(frame.logical, box=box))
         return words, ""

@@ -444,25 +444,58 @@ def test_see_flags_follow_hits(tmp_path):
     assert obs.flags == {"has_alpha": True, "has_beta": False}
 
 
-def test_see_reads_text_regions(tmp_path):
+def test_see_skips_ocr_by_default(tmp_path):
+    """默认不读文字：一次识别 1.6–3.2s，不能塞进每帧。"""
+    templates, frame = see_assets(tmp_path)
+    ocr = FakeOcr([Word(text="韦尔尼斯", box=(600, 40, 760, 70))])
+    phases = {"alpha": PhaseSpec(name="alpha", templates=("alpha_tpl",), text=((0, 0, 1600, 240),))}
+
+    obs = Vision(templates, ocr, phases=phases).see(frame, phase_hint="alpha")
+    assert obs.words == []
+    assert ocr.calls == []
+    assert "ocr" not in obs.unreadable
+
+
+def test_see_reads_text_regions_on_request(tmp_path):
     templates, frame = see_assets(tmp_path)
     words = [Word(text="韦尔尼斯", box=(600, 40, 760, 70), score=0.93)]
     ocr = FakeOcr(words)
-    phases = {"alpha": PhaseSpec(name="alpha", templates=("alpha_tpl",), text=((0, 0, 1600, 120),))}
-    obs = Vision(templates, ocr, phases=phases).see(frame, phase_hint="alpha")
+    phases = {"alpha": PhaseSpec(name="alpha", templates=("alpha_tpl",), text=((0, 0, 1600, 240),))}
+    obs = Vision(templates, ocr, phases=phases).see(frame, phase_hint="alpha", read_text=True)
 
     assert [w.text for w in obs.words] == ["韦尔尼斯"]
     assert obs.text() == "韦尔尼斯"
-    assert ocr.calls == [(0, 0, 1600, 120)]
+    assert ocr.calls == [(0, 0, 1600, 240)]
     assert "ocr" not in obs.unreadable
+
+
+def test_see_text_box_overrides_phase_regions(tmp_path):
+    templates, frame = see_assets(tmp_path)
+    ocr = FakeOcr([Word(text="地宫", box=(700, 500, 760, 530))])
+    phases = {"alpha": PhaseSpec(name="alpha", templates=("alpha_tpl",), text=((0, 0, 1600, 240),))}
+    obs = Vision(templates, ocr, phases=phases).see(
+        frame, phase_hint="alpha", read_text=True, text_box=(300, 400, 1200, 700)
+    )
+    assert ocr.calls == [(300, 400, 1200, 700)]
+    assert obs.text() == "地宫"
 
 
 def test_see_marks_missing_ocr_without_crashing(tmp_path):
     templates, frame = see_assets(tmp_path)
-    phases = {"alpha": PhaseSpec(name="alpha", templates=("alpha_tpl",), text=((0, 0, 1600, 120),))}
-    obs = Vision(templates, phases=phases).see(frame, phase_hint="alpha")
+    phases = {"alpha": PhaseSpec(name="alpha", templates=("alpha_tpl",), text=((0, 0, 1600, 240),))}
+    obs = Vision(templates, phases=phases).see(frame, phase_hint="alpha", read_text=True)
     assert obs.words == []
     assert "ocr" in obs.unreadable
+
+
+def test_see_marks_unknown_text_region(tmp_path):
+    """要求读文字但阶段没声明区域，也不能静默返回空。"""
+    templates, frame = see_assets(tmp_path)
+    phases = {"alpha": PhaseSpec(name="alpha", templates=("alpha_tpl",))}
+    obs = Vision(templates, FakeOcr([]), phases=phases).see(
+        frame, phase_hint="alpha", read_text=True
+    )
+    assert "text" in obs.unreadable
 
 
 def test_see_only_narrows_and_skips_ocr(tmp_path):
@@ -470,7 +503,7 @@ def test_see_only_narrows_and_skips_ocr(tmp_path):
     ocr = FakeOcr([Word(text="不该被读", box=(0, 0, 10, 10))])
     phases = {
         "alpha": PhaseSpec(
-            name="alpha", templates=("alpha_tpl", "beta_tpl"), text=((0, 0, 1600, 120),)
+            name="alpha", templates=("alpha_tpl", "beta_tpl"), text=((0, 0, 1600, 240),)
         )
     }
     obs = Vision(templates, ocr, phases=phases).see(frame, phase_hint="alpha", only=["alpha_tpl"])
