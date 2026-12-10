@@ -159,6 +159,7 @@ class Frame:
         self.image = image
         self.viewport = viewport
         self._logical: np.ndarray | None = None
+        self._gray: np.ndarray | None = None
 
     @classmethod
     def capture(cls, image: np.ndarray, viewport: Viewport | None = None) -> Frame:
@@ -194,6 +195,14 @@ class Frame:
             interp = cv2.INTER_AREA if v.w >= self.logical_w else cv2.INTER_LINEAR
             self._logical = cv2.resize(crop, (self.logical_w, CANVAS_H), interpolation=interp)
         return self._logical
+
+    @property
+    def logical_gray(self) -> np.ndarray:
+        """logical 的灰度版，模板匹配与 OCR 共用，按帧缓存。"""
+        if self._gray is None:
+            image = self.logical
+            self._gray = image if image.ndim == 2 else cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        return self._gray
 
     def to_device(self, point: tuple[int, int]) -> tuple[int, int]:
         """逻辑点 → 截图像素点（执行层点击用）。越界收敛到视口内。"""
