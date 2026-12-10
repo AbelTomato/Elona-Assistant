@@ -1,0 +1,1448 @@
+{
+  "world_map": {
+    "file": "world_map.png",
+    "search": [
+      65,
+      28,
+      260,
+      107
+    ],
+    "threshold": 0.91
+  },
+  "battle_setup": {
+    "file": "battle_setup.png",
+    "search": [
+      500,
+      98,
+      705,
+      185
+    ],
+    "threshold": 0.91
+  },
+  "settlement": {
+    "file": "settlement.png",
+    "search": [
+      719,
+      217,
+      885,
+      295
+    ],
+    "threshold": 0.9
+  },
+  "npc_goodbye": {
+    "file": "npc_goodbye.png",
+    "search": [
+      1142,
+      582,
+      1254,
+      664
+    ],
+    "threshold": 0.9
+  },
+  "npc_walkaway": {
+    "file": "npc_walkaway.png",
+    "search": [
+      1142,
+      481,
+      1254,
+      565
+    ],
+    "threshold": 0.9
+  },
+  "portal": {
+    "file": "portal.png",
+    "search": [
+      300,
+      220,
+      1370,
+      650
+    ],
+    "threshold": 0.8
+  },
+  "exit_shortcut": {
+    "file": "exit_shortcut.png",
+    "search": [
+      1030,
+      780,
+      1130,
+      880
+    ],
+    "threshold": 0.9
+  },
+  "hud": {
+    "file": "hud.png",
+    "search": [
+      100,
+      40,
+      175,
+      90
+    ],
+    "threshold": 0.89
+  },
+  "bandit_resist": {
+    "file": "bandit_resist.png",
+    "search": [
+      1090,
+      475,
+      1330,
+      570
+    ],
+    "threshold": 0.9
+  },
+  "bandit_curse": {
+    "file": "bandit_curse.png",
+    "search": [
+      1090,
+      575,
+      1320,
+      680
+    ],
+    "threshold": 0.9
+  },
+  "orc_fight": {
+    "file": "orc_fight.png",
+    "search": [
+      1110,
+      475,
+      1280,
+      570
+    ],
+    "threshold": 0.9
+  },
+  "encounter_wild": {
+    "file": "encounter_wild.png",
+    "search": [
+      1450,
+      190,
+      1590,
+      275
+    ],
+    "threshold": 0.9
+  },
+  "refresh_title": {
+    "file": "refresh_title.png",
+    "search": [
+      420,
+      170,
+      1150,
+      370
+    ],
+    "threshold": 0.88
+  },
+  "refresh_warning": {
+    "file": "refresh_warning.png",
+    "search": [
+      450,
+      310,
+      1170,
+      510
+    ],
+    "threshold": 0.88
+  },
+  "refresh_close": {
+    "file": "refresh_close.png",
+    "search": [
+      1090,
+      140,
+      1300,
+      350
+    ],
+    "threshold": 0.9
+  },
+  "refresh_button": {
+    "file": "refresh_button.png",
+    "search": [
+      1050,
+      710,
+      1330,
+      880
+    ],
+    "threshold": 0.88
+  },
+  "region_south": {
+    "file": "region_south.png",
+    "search": [
+      50,
+      150,
+      410,
+      400
+    ],
+    "threshold": 0.86
+  },
+  "region_north": {
+    "file": "region_north.png",
+    "search": [
+      40,
+      150,
+      410,
+      400
+    ],
+    "threshold": 0.86
+  },
+  "hud_toggle": {
+    "file": "hud_toggle.png",
+    "search": [
+      1500,
+      0,
+      1600,
+      90
+    ],
+    "threshold": 0.88
+  },
+  "quest_tracker_open": {
+    "file": "quest_tracker_open.png",
+    "search": [1310, 180, 1458, 275],
+    "threshold": 0.90
+  },
+  "quest_tracker_collapsed": {
+    "file": "quest_tracker_collapsed.png",
+    "search": [1310, 180, 1458, 275],
+    "threshold": 0.90
+  },
+  "menu_launcher": {
+    "file": "menu_launcher.png",
+    "search": [
+      500,
+      45,
+      1460,
+      195
+    ],
+    "threshold": 0.8
+  },
+  "menu_settings": {
+    "file": "menu_settings.png",
+    "search": [
+      220,
+      200,
+      1380,
+      810
+    ],
+    "threshold": 0.88
+  },
+  "system_title": {
+    "file": "system_title.png",
+    "search": [
+      300,
+      100,
+      1300,
+      360
+    ],
+    "threshold": 0.88
+  },
+  "operation_title": {
+    "file": "operation_title.png",
+    "search": [
+      300,
+      100,
+      1300,
+      370
+    ],
+    "threshold": 0.86
+  },
+  "classic_selected": {
+    "file": "classic_selected.png",
+    "search": [
+      320,
+      180,
+      1320,
+      500
+    ],
+    "threshold": 0.84
+  },
+  "ui_close": {
+    "file": "ui_close.png",
+    "search": [
+      900,
+      20,
+      1490,
+      400
+    ],
+    "threshold": 0.86
+  },
+  "menu_close": {
+    "file": "menu_close.png",
+    "search": [
+      1300,
+      40,
+      1490,
+      230
+    ],
+    "threshold": 0.86
+  },
+  "operation_close": {
+    "file": "operation_close.png",
+    "search": [
+      900,
+      20,
+      1490,
+      400
+    ],
+    "threshold": 0.86
+  },
+  "world_portal": {
+    "file": "world_portal.png",
+    "search": [
+      280,
+      180,
+      1370,
+      680
+    ],
+    "threshold": 0.8
+  },
+  "loading_text": {
+    "file": "loading_text.png",
+    "search": [
+      1350,
+      700,
+      1600,
+      860
+    ],
+    "threshold": 0.84
+  },
+  "refresh_notice": {
+    "file": "refresh_notice.png",
+    "search": [
+      450,
+      260,
+      1180,
+      500
+    ],
+    "threshold": 0.88
+  },
+  "video_title": {
+    "file": "video_title.png",
+    "search": [
+      300,
+      100,
+      1330,
+      370
+    ],
+    "threshold": 0.87
+  },
+  "video_close": {
+    "file": "video_close.png",
+    "search": [
+      900,
+      20,
+      1490,
+      400
+    ],
+    "threshold": 0.87
+  },
+  "opacity_title": {
+    "file": "opacity_title.png",
+    "search": [
+      0,
+      140,
+      1100,
+      550
+    ],
+    "threshold": 0.87
+  },
+  "dpad_up_arrow": {
+    "file": "dpad_up_arrow.png",
+    "search": [
+      0,
+      0,
+      1600,
+      900
+    ],
+    "role": "dpad_arrow"
+  },
+  "scene_player": {
+    "file": "scene_player.png",
+    "search": [
+      0,
+      190,
+      1370,
+      895
+    ],
+    "threshold": 0.74,
+    "anchor": [
+      18,
+      44
+    ]
+  },
+  "scene_player_top": {
+    "file": "scene_player_top.png",
+    "search": [
+      0,
+      190,
+      1370,
+      895
+    ],
+    "threshold": 0.82,
+    "anchor": [
+      18,
+      44
+    ]
+  },
+  "scene_player_left": {
+    "file": "scene_player_left.png",
+    "search": [
+      0,
+      190,
+      1370,
+      895
+    ],
+    "threshold": 0.74,
+    "anchor": [
+      18,
+      44
+    ]
+  },
+  "scene_player_top_left": {
+    "file": "scene_player_top_left.png",
+    "search": [
+      0,
+      190,
+      1370,
+      895
+    ],
+    "threshold": 0.82,
+    "anchor": [
+      18,
+      44
+    ]
+  },
+  "scene_player_profile_left": {
+    "file": "scene_player_profile_left.png",
+    "search": [
+      0,
+      190,
+      1370,
+      895
+    ],
+    "threshold": 0.76,
+    "anchor": [
+      18,
+      44
+    ]
+  },
+  "scene_player_profile_right": {
+    "file": "scene_player_profile_right.png",
+    "search": [
+      0,
+      190,
+      1370,
+      895
+    ],
+    "threshold": 0.76,
+    "anchor": [
+      18,
+      44
+    ]
+  },
+  "map_close": {
+    "file": "map_close.png",
+    "mask_file": "map_close_mask.png",
+    "search": [
+      1500,
+      0,
+      1600,
+      110
+    ],
+    "threshold": 0.84
+  },
+  "map_player": {
+    "file": "map_player.png",
+    "mask_file": "map_player_mask.png",
+    "search": [
+      50,
+      0,
+      1320,
+      745
+    ],
+    "threshold": 0.82,
+    "anchor": [
+      30,
+      30
+    ]
+  },
+  "entrance_forest": {
+    "file": "entrance_forest.png",
+    "mask_file": "entrance_forest_mask.png",
+    "search": [
+      0,
+      190,
+      1370,
+      790
+    ],
+    "threshold": 0.78,
+    "role": "entrance",
+    "kind": "\u68ee\u6797",
+    "anchor": [
+      54,
+      59
+    ]
+  },
+  "entrance_castle": {
+    "file": "entrance_castle.png",
+    "mask_file": "entrance_castle_mask.png",
+    "search": [
+      0,
+      150,
+      1370,
+      790
+    ],
+    "threshold": 0.78,
+    "role": "entrance",
+    "kind": "\u57ce\u5821",
+    "anchor": [
+      48,
+      64
+    ]
+  },
+  "entrance_castle_dpad": {
+    "file": "entrance_castle_dpad.png",
+    "mask_file": "entrance_castle_dpad_mask.png",
+    "search": [
+      0,
+      150,
+      1370,
+      790
+    ],
+    "threshold": 0.78,
+    "role": "entrance",
+    "kind": "\u57ce\u5821",
+    "anchor": [
+      48,
+      64
+    ]
+  },
+  "entrance_cave": {
+    "file": "entrance_cave.png",
+    "mask_file": "entrance_cave_mask.png",
+    "search": [
+      0,
+      190,
+      1370,
+      790
+    ],
+    "threshold": 0.78,
+    "role": "entrance",
+    "kind": "\u6d1e\u7a9f",
+    "anchor": [
+      48,
+      44
+    ]
+  },
+  "entrance_tower": {
+    "file": "entrance_tower.png",
+    "mask_file": "entrance_tower_mask.png",
+    "search": [
+      0,
+      190,
+      1370,
+      790
+    ],
+    "threshold": 0.78,
+    "role": "entrance",
+    "kind": "\u5854",
+    "anchor": [
+      44,
+      55
+    ]
+  },
+  "entrance_tower_top": {
+    "file": "entrance_tower_top.png",
+    "mask_file": "entrance_tower_top_mask.png",
+    "search": [
+      0,
+      190,
+      1370,
+      790
+    ],
+    "threshold": 0.78,
+    "role": "entrance",
+    "kind": "\u5854",
+    "anchor": [
+      37,
+      54
+    ]
+  },
+  "entrance_forest_crown": {
+    "file": "entrance_forest_crown.png",
+    "mask_file": "entrance_forest_crown_mask.png",
+    "search": [
+      0,
+      190,
+      1370,
+      790
+    ],
+    "threshold": 0.94,
+    "role": "entrance",
+    "kind": "\u68ee\u6797",
+    "anchor": [
+      54,
+      59
+    ]
+  },
+  "encounter_arrow": {
+    "file": "encounter_arrow.png",
+    "mask_file": "encounter_arrow_mask.png",
+    "search": [
+      0,
+      170,
+      1600,
+      880
+    ],
+    "threshold": 0.78,
+    "anchor": [
+      58,
+      58
+    ]
+  },
+  "exit_down_partial": {
+    "file": "exit_down_partial.png",
+    "search": [
+      0,
+      190,
+      1600,
+      850
+    ],
+    "threshold": 0.85,
+    "anchor": [
+      35,
+      52
+    ]
+  },
+  "scene_player_indoor": {
+    "file": "scene_player_indoor.png",
+    "search": [
+      0,
+      190,
+      1370,
+      895
+    ],
+    "threshold": 0.8,
+    "anchor": [
+      30,
+      68
+    ]
+  },
+  "scene_player_indoor_left": {
+    "file": "scene_player_indoor_left.png",
+    "search": [
+      0,
+      190,
+      1370,
+      895
+    ],
+    "threshold": 0.8,
+    "anchor": [
+      30,
+      68
+    ]
+  },
+  "city_exit_left": {
+    "file": "city_exit_left.png",
+    "search": [
+      0,
+      190,
+      1370,
+      880
+    ],
+    "threshold": 0.8,
+    "role": "city_exit",
+    "direction": "left"
+  },
+  "city_exit_down": {
+    "file": "city_exit_down.png",
+    "search": [
+      0,
+      190,
+      1370,
+      880
+    ],
+    "threshold": 0.8,
+    "role": "city_exit",
+    "direction": "down"
+  },
+  "city_exit_right": {
+    "file": "city_exit_right.png",
+    "search": [
+      0,
+      190,
+      1370,
+      880
+    ],
+    "threshold": 0.8,
+    "role": "city_exit",
+    "direction": "right"
+  },
+  "city_exit_up": {
+    "file": "city_exit_up.png",
+    "search": [
+      0,
+      190,
+      1370,
+      880
+    ],
+    "threshold": 0.8,
+    "role": "city_exit",
+    "direction": "up"
+  },
+  "city_exit_white_left": {
+    "file": "city_exit_white_left.png",
+    "search": [
+      0,
+      190,
+      1370,
+      880
+    ],
+    "threshold": 0.9,
+    "anchor": [
+      31,
+      28
+    ]
+  },
+  "city_exit_white_down": {
+    "file": "city_exit_white_down.png",
+    "search": [
+      0,
+      190,
+      1370,
+      880
+    ],
+    "threshold": 0.9,
+    "anchor": [
+      28,
+      -3
+    ]
+  },
+  "city_exit_white_right": {
+    "file": "city_exit_white_right.png",
+    "search": [
+      0,
+      190,
+      1370,
+      880
+    ],
+    "threshold": 0.9,
+    "anchor": [
+      -3,
+      17
+    ]
+  },
+  "city_exit_white_up": {
+    "file": "city_exit_white_up.png",
+    "search": [
+      0,
+      190,
+      1370,
+      880
+    ],
+    "threshold": 0.9,
+    "anchor": [
+      17,
+      31
+    ]
+  },
+  "scene_player_visible_orb_left": {
+    "file": "scene_player_visible_orb_left.png",
+    "search": [
+      0,
+      190,
+      1600,
+      895
+    ],
+    "threshold": 0.75,
+    "anchor": [
+      18,
+      41
+    ],
+    "role": "partial_actor"
+  },
+  "scene_player_visible_orb_right": {
+    "file": "scene_player_visible_orb_right.png",
+    "search": [
+      0,
+      190,
+      1600,
+      895
+    ],
+    "threshold": 0.75,
+    "anchor": [
+      6,
+      41
+    ],
+    "role": "partial_actor"
+  },
+  "refresh_title_north": {
+    "file": "refresh_title_north.png",
+    "search": [
+      400,
+      170,
+      1235,
+      370
+    ],
+    "threshold": 0.86
+  },
+  "refresh_close_north": {
+    "file": "refresh_close_north.png",
+    "search": [
+      1090,
+      140,
+      1300,
+      350
+    ],
+    "threshold": 0.88
+  },
+  "scene_actor_star_red": {
+    "file": "scene_actor_star_red.png",
+    "search": [
+      0,
+      190,
+      1600,
+      895
+    ],
+    "threshold": 0.85,
+    "anchor": [
+      35,
+      49
+    ],
+    "role": "occluded_actor_effect"
+  },
+  "scene_completion_star": {
+    "file": "scene_completion_star.png",
+    "search": [
+      0,
+      190,
+      1600,
+      895
+    ],
+    "threshold": 0.88,
+    "role": "scene_completion_star"
+  },
+  "spell_list_title": {
+    "file": "spell_list_title.png",
+    "search": [
+      300,
+      65,
+      900,
+      230
+    ],
+    "threshold": 0.88
+  },
+  "spell_list_close": {
+    "file": "spell_list_close.png",
+    "search": [
+      900,
+      20,
+      1490,
+      400
+    ],
+    "threshold": 0.88
+  },
+  "battle_melee": {
+    "file": "battle_melee.png",
+    "search": [
+      800,
+      300,
+      1100,
+      480
+    ],
+    "threshold": 0.88
+  },
+  "battle_ranged": {
+    "file": "battle_ranged.png",
+    "search": [
+      800,
+      300,
+      1100,
+      480
+    ],
+    "threshold": 0.88
+  },
+  "battle_checked": {
+    "file": "battle_checked.png",
+    "search": [
+      400,
+      450,
+      1100,
+      650
+    ],
+    "threshold": 0.88
+  },
+  "battle_unchecked": {
+    "file": "battle_unchecked.png",
+    "search": [
+      400,
+      450,
+      1100,
+      650
+    ],
+    "threshold": 0.88
+  },
+  "city_map_\u5361\u666e\u5c14\u6e2f": {
+    "file": "city_map_\u5361\u666e\u5c14\u6e2f.png",
+    "mask_file": "city_map_\u5361\u666e\u5c14\u6e2f_mask.png",
+    "role": "city_map",
+    "city": "\u5361\u666e\u5c14\u6e2f",
+    "region": "\u5317\u90e8",
+    "anchor": [
+      32,
+      39
+    ],
+    "threshold": 0.92,
+    "search": [
+      45,
+      155,
+      1310,
+      740
+    ]
+  },
+  "city_map_\u97e6\u5c14\u5c3c\u65af": {
+    "file": "city_map_\u97e6\u5c14\u5c3c\u65af.png",
+    "mask_file": "city_map_\u97e6\u5c14\u5c3c\u65af_mask.png",
+    "role": "city_map",
+    "city": "\u97e6\u5c14\u5c3c\u65af",
+    "region": "\u5317\u90e8",
+    "anchor": [
+      32,
+      39
+    ],
+    "threshold": 0.92,
+    "search": [
+      45,
+      155,
+      1310,
+      740
+    ]
+  },
+  "city_map_\u5e15\u7f57\u7c73\u4e9a": {
+    "file": "city_map_\u5e15\u7f57\u7c73\u4e9a.png",
+    "mask_file": "city_map_\u5e15\u7f57\u7c73\u4e9a_mask.png",
+    "role": "city_map",
+    "city": "\u5e15\u7f57\u7c73\u4e9a",
+    "region": "\u5317\u90e8",
+    "anchor": [
+      32,
+      39
+    ],
+    "threshold": 0.92,
+    "search": [
+      45,
+      155,
+      1310,
+      740
+    ]
+  },
+  "city_map_\u7279\u5c14\u6590": {
+    "file": "city_map_\u7279\u5c14\u6590.png",
+    "mask_file": "city_map_\u7279\u5c14\u6590_mask.png",
+    "role": "city_map",
+    "city": "\u7279\u5c14\u6590",
+    "region": "\u5317\u90e8",
+    "anchor": [
+      32,
+      39
+    ],
+    "threshold": 0.92,
+    "search": [
+      45,
+      155,
+      1310,
+      740
+    ]
+  },
+  "city_map_\u7ea6\u6069\u6751": {
+    "file": "city_map_\u7ea6\u6069\u6751.png",
+    "mask_file": "city_map_\u7ea6\u6069\u6751_mask.png",
+    "role": "city_map",
+    "city": "\u7ea6\u6069\u6751",
+    "region": "\u5317\u90e8",
+    "anchor": [
+      32,
+      39
+    ],
+    "threshold": 0.92,
+    "search": [
+      45,
+      155,
+      1310,
+      740
+    ]
+  },
+  "city_map_\u9c81\u7c73\u827e\u65af\u7279": {
+    "file": "city_map_\u9c81\u7c73\u827e\u65af\u7279.png",
+    "mask_file": "city_map_\u9c81\u7c73\u827e\u65af\u7279_mask.png",
+    "role": "city_map",
+    "city": "\u9c81\u7c73\u827e\u65af\u7279",
+    "region": "\u5317\u90e8",
+    "anchor": [
+      32,
+      39
+    ],
+    "threshold": 0.92,
+    "search": [
+      45,
+      155,
+      1310,
+      740
+    ]
+  },
+  "city_map_\u6258\u9a6c\u7279": {
+    "file": "city_map_\u6258\u9a6c\u7279.png",
+    "mask_file": "city_map_\u6258\u9a6c\u7279_mask.png",
+    "role": "city_map",
+    "city": "\u6258\u9a6c\u7279",
+    "region": "\u5357\u90e8",
+    "anchor": [
+      32,
+      39
+    ],
+    "threshold": 0.92,
+    "search": [
+      45,
+      155,
+      1310,
+      740
+    ]
+  },
+  "city_map_\u83b1\u8335\u65af\u8d6b\u5c14": {
+    "file": "city_map_\u83b1\u8335\u65af\u8d6b\u5c14.png",
+    "mask_file": "city_map_\u83b1\u8335\u65af\u8d6b\u5c14_mask.png",
+    "role": "city_map",
+    "city": "\u83b1\u8335\u65af\u8d6b\u5c14",
+    "region": "\u5357\u90e8",
+    "anchor": [
+      32,
+      39
+    ],
+    "threshold": 0.92,
+    "search": [
+      45,
+      155,
+      1310,
+      740
+    ]
+  },
+  "city_scene_\u6258\u9a6c\u7279": {
+    "file": "city_scene_\u6258\u9a6c\u7279.png",
+    "mask_file": "city_scene_\u6258\u9a6c\u7279_mask.png",
+    "role": "city_scene",
+    "city": "\u6258\u9a6c\u7279",
+    "region": "\u5357\u90e8",
+    "anchor": [
+      60,
+      125
+    ],
+    "threshold": 0.88,
+    "search": [
+      0,
+      190,
+      1600,
+      895
+    ]
+  },
+  "city_scene_\u6258\u9a6c\u7279_roof": {
+    "file": "city_scene_\u6258\u9a6c\u7279_roof.png",
+    "mask_file": "city_scene_\u6258\u9a6c\u7279_roof_mask.png",
+    "role": "city_scene",
+    "city": "\u6258\u9a6c\u7279",
+    "region": "\u5357\u90e8",
+    "anchor": [
+      60,
+      125
+    ],
+    "threshold": 0.88,
+    "search": [
+      0,
+      190,
+      1600,
+      895
+    ]
+  },
+  "city_scene_\u97e6\u5c14\u5c3c\u65af": {
+    "file": "city_scene_\u97e6\u5c14\u5c3c\u65af.png",
+    "mask_file": "city_scene_\u97e6\u5c14\u5c3c\u65af_mask.png",
+    "role": "city_scene",
+    "city": "\u97e6\u5c14\u5c3c\u65af",
+    "region": "\u5317\u90e8",
+    "anchor": [
+      136,
+      165
+    ],
+    "threshold": 0.88,
+    "search": [
+      0,
+      190,
+      1600,
+      895
+    ]
+  },
+  "city_local_footer": {
+    "file": "city_local_footer.png",
+    "mask_file": "city_local_footer_mask.png",
+    "search": [
+      420,
+      775,
+      870,
+      865
+    ],
+    "threshold": 0.9,
+    "role": "city_local_ui"
+  },
+  "city_local_close": {
+    "file": "city_local_close.png",
+    "mask_file": "city_local_close_mask.png",
+    "search": [
+      1380,
+      10,
+      1540,
+      165
+    ],
+    "threshold": 0.9,
+    "role": "city_local_ui"
+  },
+  "city_local_exit_up": {
+    "file": "city_local_exit_up.png",
+    "mask_file": "city_local_exit_up_mask.png",
+    "search": [
+      95,
+      155,
+      1150,
+      770
+    ],
+    "threshold": 0.9,
+    "role": "city_local_exit"
+  },
+  "city_local_exit_left": {
+    "file": "city_local_exit_left.png",
+    "mask_file": "city_local_exit_left_mask.png",
+    "search": [
+      95,
+      155,
+      1150,
+      770
+    ],
+    "threshold": 0.9,
+    "role": "city_local_exit"
+  },
+  "city_local_exit_down": {
+    "file": "city_local_exit_down.png",
+    "mask_file": "city_local_exit_down_mask.png",
+    "search": [
+      95,
+      155,
+      1150,
+      770
+    ],
+    "threshold": 0.9,
+    "role": "city_local_exit"
+  },
+  "city_local_exit_right": {
+    "file": "city_local_exit_right.png",
+    "mask_file": "city_local_exit_right_mask.png",
+    "search": [
+      95,
+      155,
+      1150,
+      770
+    ],
+    "threshold": 0.9,
+    "role": "city_local_exit"
+  },
+  "tomat_world_portal": {
+    "file": "tomat_world_portal.png",
+    "mask_file": "tomat_world_portal_mask.png",
+    "search": [
+      0,
+      190,
+      1600,
+      790
+    ],
+    "anchor": [
+      58,
+      33
+    ],
+    "threshold": 0.9,
+    "role": "world_route"
+  },
+  "facility_transfer_confirm": {
+    "file": "facility_transfer_confirm.png",
+    "search": [
+      550,
+      280,
+      1050,
+      470
+    ],
+    "threshold": 0.9,
+    "role": "facility_ui"
+  },
+  "facility_cross_confirm": {
+    "file": "facility_cross_confirm.png",
+    "search": [
+      440,
+      170,
+      850,
+      310
+    ],
+    "threshold": 0.9,
+    "role": "facility_ui"
+  },
+  "facility_discard_warning": {
+    "file": "facility_discard_warning.png",
+    "search": [
+      440,
+      270,
+      1170,
+      500
+    ],
+    "threshold": 0.9,
+    "role": "facility_ui"
+  },
+  "facility_title": {
+    "file": "facility_title.png",
+    "search": [
+      550,
+      80,
+      1080,
+      220
+    ],
+    "threshold": 0.9,
+    "role": "facility_ui"
+  },
+  "facility_close": {
+    "file": "facility_close.png",
+    "search": [
+      1230,
+      70,
+      1440,
+      230
+    ],
+    "threshold": 0.9,
+    "role": "facility_ui"
+  },
+  "facility_charge_title": {
+    "file": "facility_charge_title.png",
+    "search": [
+      450,
+      160,
+      850,
+      310
+    ],
+    "threshold": 0.9,
+    "role": "facility_ui"
+  },
+  "facility_charge_coin": {
+    "file": "facility_charge_coin.png",
+    "search": [
+      650,
+      330,
+      900,
+      445
+    ],
+    "threshold": 0.92,
+    "role": "facility_ui"
+  },
+  "inventory_close": {
+    "file": "inventory_close.png",
+    "search": [
+      1420,
+      0,
+      1590,
+      145
+    ],
+    "threshold": 0.86,
+    "role": "facility_ui"
+  },
+  "wardrobe_hanger": {
+    "file": "wardrobe_hanger.png",
+    "search": [470, 15, 644, 128],
+    "threshold": 0.9
+  },
+  "facility_read": {
+    "file": "facility_read.png",
+    "search": [
+      1250,
+      650,
+      1580,
+      850
+    ],
+    "threshold": 0.9,
+    "role": "facility_ui"
+  },
+  "backpack_handle": {
+    "file": "backpack_handle.png",
+    "search": [800, 480, 1600, 900],
+    "threshold": 0.84,
+    "anchor": [26, 32],
+    "role": "facility_ui"
+  },
+  "backpack_safe": {
+    "file": "backpack_safe.png",
+    "search": [
+      900,
+      710,
+      1320,
+      895
+    ],
+    "threshold": 0.86,
+    "role": "facility_ui",
+    "mask_file": "backpack_safe_mask.png",
+    "anchor": [
+      45,
+      28
+    ]
+  },
+  "facility_exit_arc": {
+    "file": "facility_exit_arc.png",
+    "search": [
+      50,
+      190,
+      1370,
+      875
+    ],
+    "threshold": 0.86,
+    "role": "facility_exit",
+    "mask_file": "facility_exit_arc_mask.png",
+    "anchor": [
+      45,
+      53
+    ]
+  },
+  "facility_exit_green_down": {
+    "file": "facility_exit_green_down.png",
+    "search": [
+      50,
+      190,
+      1370,
+      875
+    ],
+    "threshold": 0.88,
+    "role": "facility_exit",
+    "mask_file": "facility_exit_green_down_mask.png",
+    "anchor": [
+      59,
+      58
+    ],
+    "direction": "down"
+  },
+  "facility_exit_pale_down": {
+    "file": "facility_exit_pale_down.png",
+    "search": [
+      50,
+      190,
+      1370,
+      875
+    ],
+    "threshold": 0.88,
+    "role": "facility_exit",
+    "mask_file": "facility_exit_pale_down_mask.png",
+    "anchor": [
+      56,
+      17
+    ],
+    "direction": "down"
+  },
+  "facility_exit_green_right": {
+    "file": "facility_exit_green_right.png",
+    "search": [
+      50,
+      190,
+      1370,
+      875
+    ],
+    "threshold": 0.88,
+    "role": "facility_exit",
+    "mask_file": "facility_exit_green_right_mask.png",
+    "anchor": [
+      1,
+      48
+    ],
+    "direction": "down"
+  },
+  "facility_exit_green_top": {
+    "file": "facility_exit_green_top.png",
+    "search": [
+      50,
+      190,
+      1370,
+      875
+    ],
+    "threshold": 0.88,
+    "role": "facility_exit",
+    "mask_file": "facility_exit_green_top_mask.png",
+    "anchor": [
+      50,
+      60
+    ],
+    "direction": "down"
+  },
+  "facility_report_fold": {
+    "file": "facility_report_fold.png",
+    "search": [
+      880,
+      620,
+      1170,
+      850
+    ],
+    "threshold": 0.9,
+    "role": "facility_ui"
+  },
+  "facility_help_title": {
+    "file": "facility_help_title.png",
+    "search": [
+      80,
+      40,
+      470,
+      200
+    ],
+    "threshold": 0.9,
+    "role": "facility_ui"
+  },
+  "facility_help_close": {
+    "file": "facility_help_close.png",
+    "search": [
+      1370,
+      10,
+      1540,
+      160
+    ],
+    "threshold": 0.9,
+    "role": "facility_ui"
+  },
+  "travel_confirm_title": {
+    "file": "travel_confirm_title.png",
+    "search": [
+      430,
+      200,
+      1190,
+      500
+    ],
+    "threshold": 0.84
+  },
+  "travel_reminder_label": {
+    "file": "travel_reminder_label.png",
+    "search": [
+      450,
+      470,
+      1050,
+      610
+    ],
+    "threshold": 0.88
+  },
+  "travel_reminder_unchecked": {
+    "file": "travel_reminder_unchecked.png",
+    "search": [
+      1000,
+      480,
+      1190,
+      610
+    ],
+    "threshold": 0.9
+  },
+  "travel_reminder_checked": {
+    "file": "travel_reminder_checked.png",
+    "search": [
+      1000,
+      480,
+      1190,
+      610
+    ],
+    "threshold": 0.9
+  }
+}

@@ -1,0 +1,16 @@
+[project]
+name = "elona-assistant"
+version = "0.1.0"
+description = "PC-side Elona helper: ADB capture, template/OCR perception, state-machine policy."
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=1.26",
+    "opencv-python>=4.9",
+]
+
+[project.optional-dependencies]
+ocr = ["rapidocr-onnxruntime>=1.3"]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
