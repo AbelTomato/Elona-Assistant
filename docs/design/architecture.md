@@ -101,6 +101,17 @@ P3 的最小闭环共 6 相：`map → enter → battle → settle → exit → 
 - 因此：**`mask_file` 模板的分数不能用于跨场景判断**，只能由策略层按当前阶段限定查询范围（设施阶段才查 `facility_exit_*`）。这 34 条的阈值需要用各阶段的真实帧重新校准，在那之前一律按"阶段内才可信"对待。
 - `match` 只返回过阈值结果，`best` 不看阈值（自检与调参用）；`limit > 1` 时用半模板非极大抑制取多个峰。
 
+## 阶段采样
+
+`Vision.see(frame, phase_hint=...)` 一次只采**一个阶段**的模板子集，产出一份 `Observation`：
+
+- 阶段名由策略侧传入（阶段机自己知道该查什么），感知层不做阶段识别。识别需要跨阶段扫全量，与"按阶段裁剪"自相矛盾；`phase_hint` 不认识时退回 `PROBE`（`hud` / `dpad_up_arrow` / `city_local_footer` / `facility_title` / `refresh_title` / `battle_setup`），并在 `unreadable` 里写 `phase:<名字>`。
+- 六个阶段（`map` / `enter` / `battle` / `settle` / `exit` / `refresh`）的模板集合在 `vision.PHASES` 里显式列出，117 条模板全部有归属，`tests/test_vision.py` 断言"阶段表点到的模板都在资产里，且没有模板被漏掉"。
+- `only=[...]` 把采样收窄到几个模板并跳过 OCR，供子状态做点查询（"关闭按钮还在不在"）。**这是实时性上的关键口子**：全阶段采样太慢，见下。
+- `flags` 由阶段表声明"标记名 → 模板名"，命中即 `True`，避免策略层到处写 `find(name) is not None`。
+- `unreadable` 目前会产生三类值：`phase:<名字>`（阶段未知）、`template:<名字>`（阶段表点名的模板资产里没有）、`ocr`（该阶段要读文字但 OCR 不可用）。它是事实记录，不是"必须暂停"的信号，是否降级由策略层决定。
+- 成本实测（21:9 真实帧，`map` 32 条 / `enter` 16 / `battle` 14 / `settle` 20 / `exit` 23 / `refresh` 19）：单相 0.5–3.3s 不等，`map` 与 `exit` 最贵（`search` 覆盖整屏，ROI 展开后没有定位收益），两条模板的点查询约 0.2s。因此**策略层不要每帧跑整阶段**，用 `only=` 按子状态取最小集；粗到精匹配留到 P3 有回放样本后再做。
+
 ## 模板资产
 
 - `assets/templates.json` 每条包含：`file`、`search`（逻辑坐标矩形）、`threshold`，可选 `mask_file`、`anchor`、`role`、`direction`。
