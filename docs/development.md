@@ -33,7 +33,7 @@ python -m tools.calibrate           # 启动校准窗口
 ## 模拟器与 ADB
 
 1. MuMu 设置里开启 ADB 调试，记下端口（本项目默认 `127.0.0.1:16416`）。
-2. `adb` 可执行文件默认从 MuMu 安装目录探测，也可通过 `--adb` 参数或环境变量 `ELONA_ADB` 指定。
+2. `adb` 查找顺序（`transport.find_adb`）：显式路径（`--adb`）→ `PATH` → MuMu 安装目录 → `ANDROID_HOME`。四项都找不到才报错。
 3. 连接与验证：
 
 ```bash
