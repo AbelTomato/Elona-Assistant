@@ -1,5 +1,6 @@
-# 项目工作区（非代码）
+# 项目工作区与本地记忆（不入库）
 .workbuddy/
+.workbuddy-ai/
 
 # Python
 __pycache__/
@@ -10,6 +11,11 @@ venv/
 build/
 dist/
 
+# 工具缓存
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
 # 本地配置与运行产物
 config.json
 runs/
@@ -17,3 +23,10 @@ runs/
 
 # 资产缓存
 assets/.cache/
+
+# 编辑器
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.swp
