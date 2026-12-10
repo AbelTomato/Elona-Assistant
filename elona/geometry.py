@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .models import LOGICAL_W, LOGICAL_H
+from .models import LOGICAL_H, LOGICAL_W
 
 ASPECT = LOGICAL_W / LOGICAL_H
 
@@ -41,12 +41,17 @@ class Viewport:
         return {"x": self.x, "y": self.y, "w": self.w, "h": self.h}
 
     @classmethod
-    def from_dict(cls, d: dict[str, int]) -> "Viewport":
+    def from_dict(cls, d: dict[str, int]) -> Viewport:
         return cls(x=int(d["x"]), y=int(d["y"]), w=int(d["w"]), h=int(d["h"]))
 
 
-def detect_viewport(image: np.ndarray, *, min_size: tuple[int, int] = (320, 180),
-                    luminance_floor: int = 8, tolerance: float = 0.02) -> Viewport:
+def detect_viewport(
+    image: np.ndarray,
+    *,
+    min_size: tuple[int, int] = (320, 180),
+    luminance_floor: int = 8,
+    tolerance: float = 0.02,
+) -> Viewport:
     """投影法找游戏画面：先按行/列亮度找起止，再修正到 16:9。
 
     失败抛 GeometryError（画面全黑 = 加载中，应等待而不是乱点）。
@@ -62,7 +67,7 @@ class Frame:
         self.viewport = viewport
 
     @classmethod
-    def capture(cls, image: np.ndarray, viewport: Viewport | None = None) -> "Frame":
+    def capture(cls, image: np.ndarray, viewport: Viewport | None = None) -> Frame:
         """未给视口时自动检测。"""
         raise NotImplementedError
 

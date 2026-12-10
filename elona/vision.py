@@ -11,7 +11,6 @@ anchor(可点偏移)、role、direction、city、region、kind。
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -44,15 +43,16 @@ class Templates:
         self.specs: dict[str, Spec] = {}
         self._images: dict[str, np.ndarray] = {}
 
-    def load(self) -> "Templates":
+    def load(self) -> Templates:
         """读 templates.json，校验每个 file 存在，失败抛 TemplateError。"""
         raise NotImplementedError
 
     def __len__(self) -> int:
         return len(self.specs)
 
-    def match(self, frame: Frame, name: str, *, threshold: float | None = None,
-              limit: int = 1) -> list[Hit]:
+    def match(
+        self, frame: Frame, name: str, *, threshold: float | None = None, limit: int = 1
+    ) -> list[Hit]:
         """单模板匹配，按分数降序返回至多 limit 条。"""
         raise NotImplementedError
 
@@ -72,6 +72,6 @@ class Vision:
         self.templates = templates
         self.ocr = ocr
 
-    def see(self, frame: Frame, *, phase_hint: str = "unknown") -> "Observation":  # noqa: F821
+    def see(self, frame: Frame, *, phase_hint: str = "unknown") -> Observation:  # noqa: F821
         """产出一帧 Observation：命中的模板、可读文字、不可读项清单。"""
         raise NotImplementedError

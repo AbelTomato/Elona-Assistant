@@ -20,12 +20,18 @@ class Ocr:
     def __init__(self, languages: tuple[str, ...] = ("ch",)) -> None:
         self.languages = languages
 
-    def read(self, image: np.ndarray, *, box: tuple[int, int, int, int] | None = None,
-             min_score: float = 0.5) -> list[Word]:
+    def read(
+        self,
+        image: np.ndarray,
+        *,
+        box: tuple[int, int, int, int] | None = None,
+        min_score: float = 0.5,
+    ) -> list[Word]:
         """读一块逻辑图（或整帧），返回按 y 再 x 排序的文字块。"""
         raise NotImplementedError
 
-    def row(self, image: np.ndarray, box: tuple[int, int, int, int],
-            *, max_gap: int = 18) -> list[list[Word]]:
+    def row(
+        self, image: np.ndarray, box: tuple[int, int, int, int], *, max_gap: int = 18
+    ) -> list[list[Word]]:
         """把文字块聚成行，供列表类界面（地宫列表/设施列表）消费。"""
         raise NotImplementedError

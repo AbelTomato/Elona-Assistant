@@ -32,7 +32,7 @@ class DeviceProfile:
         }
 
     @classmethod
-    def from_dict(cls, d: dict) -> "DeviceProfile":
+    def from_dict(cls, d: dict) -> DeviceProfile:
         return cls(
             viewport=Viewport.from_dict(d["viewport"]),
             up=tuple(d["up"]),
@@ -52,7 +52,7 @@ class Config:
         raise NotImplementedError
 
     @classmethod
-    def from_dict(cls, d: dict) -> "Config":
+    def from_dict(cls, d: dict) -> Config:
         raise NotImplementedError
 
 

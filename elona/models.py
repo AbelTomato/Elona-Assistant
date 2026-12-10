@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 LOGICAL_W = 1600
@@ -30,7 +30,7 @@ class Word:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> "Word":
+    def from_dict(cls, d: dict[str, Any]) -> Word:
         return cls(text=d["text"], box=tuple(d["box"]), score=d.get("score", 0.0))
 
 
@@ -56,10 +56,14 @@ class Hit:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> "Hit":
+    def from_dict(cls, d: dict[str, Any]) -> Hit:
         anchor = d.get("anchor")
-        return cls(name=d["name"], score=d["score"], box=tuple(d["box"]),
-                   anchor=tuple(anchor) if anchor else None)
+        return cls(
+            name=d["name"],
+            score=d["score"],
+            box=tuple(d["box"]),
+            anchor=tuple(anchor) if anchor else None,
+        )
 
 
 @dataclass(slots=True)
@@ -93,7 +97,7 @@ class Observation:
         }
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> "Observation":
+    def from_dict(cls, d: dict[str, Any]) -> Observation:
         return cls(
             phase=d["phase"],
             viewport=tuple(d["viewport"]),
@@ -126,7 +130,11 @@ class Action:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> "Action":
-        return cls(kind=d["kind"], point=tuple(d["point"]) if d.get("point") else None,
-                   end=tuple(d["end"]) if d.get("end") else None,
-                   ms=d.get("ms", 0), note=d.get("note", ""))
+    def from_dict(cls, d: dict[str, Any]) -> Action:
+        return cls(
+            kind=d["kind"],
+            point=tuple(d["point"]) if d.get("point") else None,
+            end=tuple(d["end"]) if d.get("end") else None,
+            ms=d.get("ms", 0),
+            note=d.get("note", ""),
+        )

@@ -12,7 +12,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import numpy as np
@@ -28,8 +27,9 @@ class Recorder:
     def open(self, meta: dict) -> None:
         raise NotImplementedError
 
-    def add(self, image: np.ndarray, obs: Observation, action: Action | None = None,
-            *, note: str = "") -> None:
+    def add(
+        self, image: np.ndarray, obs: Observation, action: Action | None = None, *, note: str = ""
+    ) -> None:
         raise NotImplementedError
 
     def close(self) -> Path:

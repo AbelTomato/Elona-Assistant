@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -27,8 +26,9 @@ def find_adb(explicit: str | Path | None = None) -> Path:
 
 
 class Adb:
-    def __init__(self, path: str | Path, serial: str = MUMMU_SERIAL, *,
-                 timeout: float = 8.0) -> None:
+    def __init__(
+        self, path: str | Path, serial: str = MUMMU_SERIAL, *, timeout: float = 8.0
+    ) -> None:
         self.path = Path(path)
         self.serial = serial
         self.timeout = timeout
@@ -59,7 +59,13 @@ class Adb:
     def swipe(self, start: tuple[int, int], end: tuple[int, int], ms: int = 200) -> None:
         raise NotImplementedError
 
-    def wait_stable(self, previous: np.ndarray | None = None, *, timeout: float = 3.0,
-                    threshold: float = 2.0, interval: float = 0.15) -> np.ndarray:
+    def wait_stable(
+        self,
+        previous: np.ndarray | None = None,
+        *,
+        timeout: float = 3.0,
+        threshold: float = 2.0,
+        interval: float = 0.15,
+    ) -> np.ndarray:
         """轮询截图直到帧间平均差低于 threshold，返回稳定帧；超时抛 AdbError。"""
         raise NotImplementedError
