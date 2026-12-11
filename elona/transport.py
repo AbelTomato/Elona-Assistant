@@ -113,6 +113,15 @@ class Adb:
         if state != "device":
             raise AdbError(f"设备 {self.serial} 状态异常：{state or '空'}")
 
+    def devices(self) -> list[tuple[str, str]]:
+        """`adb devices` → [(serial, state)]。跳过 daemon 启动等非设备行。"""
+        found: list[tuple[str, str]] = []
+        for line in self.run("devices").splitlines()[1:]:
+            parts = line.split()
+            if len(parts) >= 2 and parts[1] in {"device", "offline", "unauthorized"}:
+                found.append((parts[0], parts[1]))
+        return found
+
     def foreground(self) -> str | None:
         """当前前台包名，读 dumpsys activity activities。"""
         dump = self._shell("dumpsys", "activity", "activities")
@@ -169,6 +178,22 @@ class Adb:
             baseline = current
             time.sleep(interval)
         raise AdbError(f"画面在 {timeout}s 内未稳定（阈值 {threshold}）")
+
+
+def resolve_serial(adb: Adb, requested: str = "") -> str:
+    """定串号：显式给就用；没给就要求**恰好一台**在线设备。
+
+    不猜：0 台或多台都抛 AdbError 并列出候选，让调用方去指定，避免把动作发到
+    另一个模拟器上。
+    """
+    if requested:
+        return requested
+    online = [serial for serial, state in adb.devices() if state == "device"]
+    if len(online) == 1:
+        return online[0]
+    if not online:
+        raise AdbError("没有在线设备：先启动模拟器（adb devices 为空）")
+    raise AdbError(f"有 {len(online)} 台在线设备，请用 --serial 指定：{', '.join(online)}")
 
 
 def frame_delta(a: np.ndarray, b: np.ndarray) -> float:
