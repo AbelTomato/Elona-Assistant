@@ -16,6 +16,11 @@ jobs:
   validate:
     name: Validate Python project
     runs-on: windows-latest
+    # 工具与自检的中文输出在 Windows 控制台默认 cp1252 下会抛 UnicodeEncodeError。
+    # UTF-8 模式让 stdout/stderr 与 open() 都走 UTF-8，和仓库文件编码一致。
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
     steps:
       - name: Check out source
         uses: actions/checkout@v4
