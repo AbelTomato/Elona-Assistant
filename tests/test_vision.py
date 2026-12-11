@@ -10,7 +10,7 @@ import pytest
 
 from elona.geometry import Frame, Viewport
 from elona.models import LOGICAL_W, Hit, Observation, Word
-from elona.vision import PHASES, PROBE, PhaseSpec, TemplateError, Templates, Vision
+from elona.vision import PHASES, PROBE, PhaseSpec, TemplateError, Templates, Vision, _verify_score
 
 ASSETS = "assets"
 
@@ -63,7 +63,7 @@ def spec(file: str, search, **extra) -> dict:
 
 def test_load_real_assets():
     templates = Templates(ASSETS).load()
-    assert len(templates) == 117
+    assert len(templates) == 123
     assert templates.specs["dpad_up_arrow"].direction == "up"
 
 
@@ -290,6 +290,49 @@ def test_masked_match_rejects_low_contrast_region(tmp_path):
     flat = np.full((600, 600, 3), 5, np.uint8)
 
     assert templates.best(frame_of(flat), "t") is None
+
+
+def test_masked_match_rejects_brightness_only_region(tmp_path):
+    """亮度接近、图案不对的地面不许命中。
+
+    实测：城市空地对着 `tomat_world_portal` 报 0.990，去均值只有 0.209；同一帧上
+    34 条掩膜模板有 23 条靠这个偏差过了阈值。所以掩膜路径也必须去均值。
+    """
+    rows = np.linspace(90, 150, 40, dtype=np.uint8)  # 竖直渐变模板，std≈17
+    base = np.tile(rows[:, None], (1, 60))
+    mask = np.full((40, 60), 255, np.uint8)
+    rng = np.random.default_rng(9)
+    ground = np.clip(120 + rng.integers(-10, 11, (40, 60, 3), dtype=np.int16), 0, 255).astype(
+        np.uint8
+    )
+    img = np.full((900, 1600, 3), 120, np.uint8)  # 与模板同亮度的平底，避免边界梯度干扰
+    img[200:240, 300:360] = ground
+
+    assets = build(
+        tmp_path,
+        {"t": spec("t.png", (0, 0, 1600, 900), threshold=0.5, mask_file="m.png")},
+        {"t.png": base, "m.png": mask},
+    )
+    templates = Templates(assets).load()
+
+    assert templates.best(frame_of(img), "t") is None
+
+
+def test_verify_score_ignores_brightness_level():
+    """复核函数本身必须去均值：同亮度、不同图案的相关只能是 0 附近。
+
+    这是上一条的微观版本——直接钉住 `_verify_score`。旧口径（不减均值）在同样输入上
+    给出 0.988，是那 23 条伪命中的直接来源。
+    """
+    rows = np.linspace(90, 150, 40, dtype=np.uint8)
+    template = np.tile(rows[:, None], (1, 60))
+    rng = np.random.default_rng(9)
+    ground = np.clip(120 + rng.integers(-10, 11, (40, 60), dtype=np.int16), 0, 255).astype(np.uint8)
+    mask = np.full((40, 60), 255, np.uint8)
+
+    assert abs(_verify_score(template, ground, mask)) < 0.3
+    # 真命中仍应满分：同一块贴上去，相关≈1
+    assert _verify_score(template, template, mask) > 0.99
 
 
 # ---------- 批量与方向 ----------

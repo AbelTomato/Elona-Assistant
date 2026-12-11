@@ -294,8 +294,14 @@ def _verify_score(template: np.ndarray, patch: np.ndarray, mask: np.ndarray | No
     if mask is None:
         a = a - mean_a
         b = b - mean_b
-    elif std_b < _MIN_CONTRAST_RATIO * std_a:
-        return -1.0
+    else:
+        if std_b < _MIN_CONTRAST_RATIO * std_a:
+            return -1.0
+        # 掩膜路径也必须去均值。`TM_CCORR_NORMED` 不减均值，等价于比"亮度分布"而不是
+        # 比图案：实测城市空地对着 tomat_world_portal 报 0.990，去均值后只有 0.209，
+        # 同一帧上 34 条掩膜模板有 23 条靠这个偏差过了阈值。去均值后与模板内路径同口径。
+        a = a - mean_a
+        b = b - mean_b
 
     denom = float(np.sqrt((weight * a * a).sum() * (weight * b * b).sum()))
     if denom <= 1e-9:
@@ -344,6 +350,9 @@ PHASES: dict[str, PhaseSpec] = {
             "world_portal",
             "tomat_world_portal",
             "exit_shortcut",
+            "refresh_button",
+            "refresh_title",
+            "refresh_notice",
             "hud",
             "hud_toggle",
             "dpad_up_arrow",
@@ -377,6 +386,7 @@ PHASES: dict[str, PhaseSpec] = {
             ("city_panel", "city_local_footer"),
             ("quest_open", "quest_tracker_open"),
             ("world_map_open", "world_map"),
+            ("refresh_panel", "refresh_title"),
         ),
         text=((0, 0, 1600, 240),),
     ),
@@ -399,8 +409,30 @@ PHASES: dict[str, PhaseSpec] = {
             "dpad_up_arrow",
             "scene_player_indoor",
             "scene_player_indoor_left",
+            "battle_setup",
+            "battle_melee",
+            "battle_ranged",
+            "enter_confirm_go",
+            "enter_confirm_cancel",
+            "auto_title",
+            "auto_confirm",
+            "auto_cancel",
+            "auto_entry",
+            "settlement",
+            "world_map",
         ),
-        flags=(("dpad", "dpad_up_arrow"), ("hud", "hud")),
+        flags=(
+            ("dpad", "dpad_up_arrow"),
+            ("hud", "hud"),
+            ("setup", "battle_setup"),
+            ("melee", "battle_melee"),
+            ("ranged", "battle_ranged"),
+            ("enter_confirm", "enter_confirm_go"),
+            ("auto_panel", "auto_title"),
+            ("auto_entry", "auto_entry"),
+            ("settled", "settlement"),
+            ("world_map_open", "world_map"),
+        ),
         text=((0, 0, 1600, 240),),
     ),
     "battle": PhaseSpec(
@@ -411,6 +443,9 @@ PHASES: dict[str, PhaseSpec] = {
             "battle_ranged",
             "battle_checked",
             "battle_unchecked",
+            "auto_title",
+            "auto_confirm",
+            "auto_cancel",
             "bandit_resist",
             "bandit_curse",
             "orc_fight",
@@ -420,12 +455,17 @@ PHASES: dict[str, PhaseSpec] = {
             "scene_actor_star_red",
             "scene_player_visible_orb_left",
             "scene_player_visible_orb_right",
+            "settlement",
+            "world_map",
         ),
         flags=(
             ("setup", "battle_setup"),
             ("melee", "battle_melee"),
             ("ranged", "battle_ranged"),
             ("spell_list", "spell_list_title"),
+            ("auto_panel", "auto_title"),
+            ("settled", "settlement"),
+            ("world_map_open", "world_map"),
         ),
         text=((0, 600, 1600, 900),),
     ),
@@ -452,12 +492,18 @@ PHASES: dict[str, PhaseSpec] = {
             "travel_reminder_checked",
             "travel_reminder_unchecked",
             "scene_completion_star",
+            "settlement",
+            "exit_shortcut",
+            "world_map",
         ),
         flags=(
             ("facility", "facility_title"),
             ("report", "facility_report_fold"),
             ("help", "facility_help_title"),
             ("confirm", "facility_transfer_confirm"),
+            ("settled", "settlement"),
+            ("exit_ready", "exit_shortcut"),
+            ("world_map_open", "world_map"),
         ),
         text=((300, 200, 1300, 700),),
     ),
@@ -487,8 +533,13 @@ PHASES: dict[str, PhaseSpec] = {
             "hud",
             "map_close",
             "map_player",
+            "world_map",
         ),
-        flags=(("dpad", "dpad_up_arrow"), ("map_open", "map_player")),
+        flags=(
+            ("dpad", "dpad_up_arrow"),
+            ("map_open", "map_player"),
+            ("world_map_open", "world_map"),
+        ),
         text=(),
     ),
     "refresh": PhaseSpec(
@@ -513,11 +564,13 @@ PHASES: dict[str, PhaseSpec] = {
             "menu_launcher",
             "classic_selected",
             "ui_close",
+            "world_map",
         ),
         flags=(
             ("refresh_panel", "refresh_title"),
             ("refresh_warning", "refresh_warning"),
             ("loading", "loading_text"),
+            ("world_map_open", "world_map"),
         ),
         text=((300, 150, 1300, 750),),
     ),
