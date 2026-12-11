@@ -32,14 +32,13 @@ python -m tools.calibrate           # 启动校准窗口
 
 ## 模拟器与 ADB
 
-1. MuMu 设置里开启 ADB 调试，记下端口（本项目默认 `127.0.0.1:16416`）。
-2. `adb` 查找顺序（`transport.find_adb`）：显式路径（`--adb`）→ `PATH` → MuMu 安装目录 → `ANDROID_HOME`。四项都找不到才报错。
+1. MuMu 设置里开启 ADB 调试。本机 MuMu 12 在 `adb devices` 里显示为 `emulator-5554`；旧版端口 `127.0.0.1:16416` 在这种安装方式下连不上，别照抄。
+2. `adb` 查找顺序（`transport.find_adb`）：显式路径（`--adb`）→ `ELONA_ADB` → `PATH` → MuMu 安装目录 → `ANDROID_HOME`。四项都找不到才报错。
 3. 连接与验证：
 
 ```bash
-adb connect 127.0.0.1:16416
 adb devices            # 应看到 device 状态，而不是 offline/unauthorized
-adb shell dumpsys window | grep mCurrentFocus   # 确认游戏在前台
+adb shell dumpsys activity activities | grep mResumedActivity   # 确认游戏在前台
 ```
 
 - `transport.Adb.verify_game()` 在每次动作前校验前台 Activity，避免误点桌面或其他应用。
@@ -50,14 +49,32 @@ adb shell dumpsys window | grep mCurrentFocus   # 确认游戏在前台
 ## 校准
 
 ```bash
-python -m tools.calibrate
+python -m tools.calibrate        # 开窗口，自动预填 + 人工点改
+python -m tools.calibrate --auto # 不开窗口，只打印检测结果
+python -m tools.calibrate --auto --save  # 检测完直接写 config.json
 ```
 
-三步：截一张当前画面 → 拖动/点击确定游戏画面四角（或点"自动检测"跑投影法）→ 依次点方向键中心与"离开"按钮。结果写入仓库根目录 `config.json`（已 gitignore）。
+窗口用 OpenCV highgui（本机托管 Python 没有 tkinter）：
 
-- 自动检测失败时手动框四角；框完界面会把框叠加在截图上供确认。
-- 校准结果按 adb serial 存一份，换串号要重新校准。
-- 校准后立即跑一次模板自检，确认在该渲染下模板都能命中。
+| 操作 | 作用 |
+|---|---|
+| 左键单击 | 记当前步骤的点（依次是上方向键、离开键） |
+| 按住拖框 | 重划视口（比例不合格会拒绝并保留原视口） |
+| `R` | 重新截图 |
+| `A` | 用模板重新预填点位 |
+| `S` | 写 `config.json` |
+| `Q` / `Esc` | 退出 |
+
+流程：截图 → 自动定位视口（投影法）→ 自动预填方向键与离开键 → 人确认或补点 → 保存。
+
+- 自动预填用 `dpad_up_arrow` 与 `exit_shortcut` 两条模板，过阈值才采用；分数一直显示在窗口底部，低于阈值就手点，不猜坐标。
+- 窗口内文字只用 ASCII（Hershey 字体没有中文字形），中文提示在窗口标题与控制台。
+- 校准结果写到仓库根目录 `config.json`（已 gitignore），**按 adb serial 分存**，换串号要重校。
+- 点位存的是**画布逻辑坐标**（高 900、宽随比例），不是截图像素；换分辨率重跑一次视口检测即可，按键位置不变。
+- 离开键可以留空（`exit_point: null`）：能存，但 `DeviceProfile.ready` 为假，开跑前应拦下来。
+- 校准后跑一次模板自检，确认该渲染下模板都能命中。
+
+串号不用手填：`adb devices` 里**恰好一台**在线设备时自动采用。0 台或多台直接报错并列出候选，避免把点击发到另一个模拟器上。
 
 ## 模板自检
 
@@ -70,19 +87,86 @@ python -m tools.selfcheck --list
 - 分数表里低于模板 `threshold` 的标红，`<0.85` 视为高危：说明该渲染下这张模板基本失效，需要重新采集或调整 ROI。
 - 游戏更新后第一件事就是跑这个，不要等挂机跑到一半才发现某一屏识别不出来。
 
+## 采模板
+
+补新界面（进本确认、自动战斗、结算、刷新警告）或游戏改版后重采时用这个，不用手扒截图：
+
+```bash
+# 不开窗（推荐）：抓一帧 → 看图定位按钮 → 给框裁草稿
+python -m tools.harvest --phase battle --auto
+python -m tools.harvest --phase battle --box 1440,960,1520,1040 --name auto_confirm
+
+# 开窗（想自己拖框时）
+python -m tools.harvest --phase battle --names auto_confirm
+
+# 复核：草稿在该相所有帧上试分，给真/其它界面的分离度与建议阈值
+python -m tools.harvest --review battle --truth 1,2
+```
+
+- `--auto` 抓一帧存 `<root>/<phase>/frames/frame_0001.png`，并留一张长边 1280 的 `preview_latest.png`（看图定位用），同时打印该相已知模板的命中分。
+- `--box x1,y1,x2,y2` 是**截图设备像素**，不是逻辑像素。直接裁一条草稿，并留 `preview_<name>.png`（橙框=裁剪框、蓝框=实际搜索范围）。坐标换算和窗口共用 `build_draft`，两条路产物完全一致。
+- `--frame` 指定来源帧，默认取最新一帧；`--name` 留空自动编号（`phase_a`、`phase_b`…）。
+- 抓帧多抓几次就有了对照帧——复核靠的就是"别的界面帧上分数要低"。
+- 裁剪在**逻辑画布**上做（和 `Frame.logical_gray` 同尺度），再做一次收紧：框内按边缘能量投影收掉多余背景。收得太狠（<原框 35%）、背景全平、框小于 12 逻辑像素，一律回退原框——宁可不裁也不裁歪。
+- `search` 是裁剪框外扩 60 逻辑像素，容忍场景内位移。越出 1600 的框按 `extra_w` 左移回资产空间，`_roi` 展开后仍覆盖原位（贴右、居中两种对位都成立）。
+- `off=` 是按钮**邻域**（1.5 个按钮身位）内除真位置外的最高分，屏蔽范围按模板长边走。偏高说明附近还有长得像的图标（一排「确认」就是典型），拿它当证据会指错按钮——换框，别指望调阈值。注意它**不是**在 `search` 里算的：`_roi` 会无条件拉宽 `extra_w`（21:9 下 625px），那个宽 ROI 会把隔壁按钮算进来。
+- 复核一定要给 `--truth`（真界面帧序号）。不给就全部算真，只能报最低分，算不出分离度。
+- 复核退出码：`0` 出了建议阈值、`1` 有模板区分度不足、`2` 草稿或帧有问题。
+- **草稿不写 `assets/templates.json`**：那里是上过验证表的资产，工具自动追加等于放未校验数据进生产索引。确认后把图和条目并进资产表，再跑 `selfcheck` 与 `replay`。
+- `runs/harvest/` 已 gitignore。
+
 ## 录制与回放
 
 ```bash
-# 录制：跑一轮真实流程，落盘到 runs/<name>/
-python -m tools.record --name first-dungeon-run
+# 录制：手动玩，按间隔抓帧（P3 有策略后同一条命令会带上动作）
+python -m tools.record --name 2026-12-10-city --interval 1.0
+python -m tools.record --name dungeon --phase enter --max-frames 200
 
 # 回放：用当前代码重跑样本，逐帧比对 Observation 与动作
 python -m tools.replay runs/first-dungeon-run --stop-on-diff
+python -m tools.replay runs/first-dungeon-run --limit 20      # 先看前 20 帧
+python -m tools.replay runs/first-dungeon-run --assets /tmp/assets-new   # 对比另一套阈值
 ```
 
+- `--phase` 决定查哪些模板：默认 `unknown` 走 `PROBE` 兜底（6 条），单帧约 1.4s；指定六相之一会查该相的子集，慢一些但读数更全。
+- `Ctrl+C` 结束；`meta.json` 会补 `frames` / `complete` / `ended`。中途崩溃的样本 `complete=false`，回放时能识别。
+- 视口定位失败的帧（加载中/黑屏）直接跳过并计数，不录空帧也不猜坐标；跳过次数会在结束时打印。
+- 同名目录已有内容会拒绝，除非显式 `--overwrite`。
+- 回放退出码：`0` 全一致、`1` 有差异/有错误、`2` 样本或资产有问题。CI 里直接看退出码即可。
+- 比对口径写死在 `elona/replay.py`：分数差 <0.005 放过、命中框必须逐像素相同、视口四边差 ≤2px 放过、`ts` 不比、动作只比 `kind/point/end/ms`（不比 `note`）。
+- 回放默认**用样本里存的视口**（`meta.viewport`），只有显式 `--recheck-viewport` 才逐帧重检测。原因见下一条。
+- 视口不要逐帧检测。检测靠亮度找黑边，暗场景的底边会被判成黑边：同一局里测出过 `2559±1 × 1034/1051/1080` 三个值，差异全是噪声。录制时同样优先用 `config.json` 的存档视口，`--viewport x,y,w,h` 可临时覆盖，两者都没有才逐帧检测。
+- 要验几何改动（换分辨率、改 `Frame` 换算）时给 `--recheck-viewport`，它会把真实漂移暴露成 `hits.*` 的框位移。
+- 录制时读过文字的帧，回放也照着读（`read_text = bool(记录里的 words)`），否则 words 必然一边空一边有。
 - 样本目录结构见 `docs/design/architecture.md` 的"录制格式"，`frames/` 存原始截图，`frames.jsonl` 存每帧 `obs` / `action`。
 - 改阈值、改 ROI、改策略后都要跑回放；`ReplayReport.ok=False` 就是回归。
 - `runs/` 已 gitignore。需要长期保留的样本挑小段（几十帧）另存，不要整盘塞进仓库。
+
+## 主循环
+
+```bash
+# 先只看不点：确认它认得清、算得对（改完阈值/策略必跑）
+python -m tools.run --dry-run --steps 30
+
+# 真跑：每步截图 → 决策 → 点击，间隔 800ms
+python -m tools.run --steps 200 --interval 800
+
+# 限时跑，午休挂一会儿
+python -m tools.run --seconds 1800 --rounds 5
+
+# 从地牢里接着跑（当前相不是 map 时指定）
+python -m tools.run --phase enter --steps 50
+```
+
+- `--dry-run` 输出里的「假想点击 N 次」是真点过的次数为零，别当成动过手。
+- 退出码：`0` 跑到步数/时限为止（含 dry-run）、`1` 策略叫停（`pause`/`abort`）、`2` 设备或资产有问题。CI 只看退出码。
+- **被叫停时自动留证**：`runs/evidence/<时间戳>-<停因>/` 下有 `screen.png` 与 `state.json`（当时的 hits / flags / unreadable / action / 计数器）。复盘先看这张图，别猜。
+- 到步数或时限的**正常收尾不留证**，否则挂一会儿就攒一堆截图。
+- 视口只定一次：`--viewport` → `config.json` 的 `profiles[serial].viewport` → 首帧检测。之后一律复用，中途不重检测。
+- 每步都重新截图、重新识别。别指望它"记得上一帧的坐标"——那正是猜。
+- 单步耗时 2~4s（截图 + 该相模板匹配），`--interval` 是最小间隔不是固定睡眠，识别慢的时候不会额外拖。
+- `pause` / `abort` / 异常一律立刻停，不会"再试一次"。
+
 
 ## CI
 
