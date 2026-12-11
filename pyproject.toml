@@ -12,6 +12,12 @@ dependencies = [
 ocr = ["rapidocr-onnxruntime>=1.3"]
 dev = ["pytest>=8", "ruff>=0.6"]
 
+# 显式声明顶层包：flat-layout 自动发现会把不带 `__init__.py` 的 `assets/` 也当成命名空间
+# 包，于是"发现两个顶层包"直接拒绝构建（`pip install -e .` 在 CI 上报 Multiple
+# top-level packages）。`assets/` 是数据目录，只按路径读，不该进分发包。
+[tool.setuptools.packages.find]
+include = ["elona*", "tools*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
