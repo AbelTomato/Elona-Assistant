@@ -22,10 +22,10 @@
   "settlement": {
     "file": "settlement.png",
     "search": [
-      719,
-      217,
-      885,
-      295
+      994,
+      190,
+      1328,
+      350
     ],
     "threshold": 0.9
   },
@@ -1442,6 +1442,66 @@
       480,
       1190,
       610
+    ],
+    "threshold": 0.9
+  },
+  "enter_confirm_go": {
+    "file": "enter_confirm_go.png",
+    "search": [
+      1138,
+      542,
+      1429,
+      745
+    ],
+    "threshold": 0.9
+  },
+  "enter_confirm_cancel": {
+    "file": "enter_confirm_cancel.png",
+    "search": [
+      743,
+      542,
+      1040,
+      745
+    ],
+    "threshold": 0.9
+  },
+  "auto_title": {
+    "file": "auto_title.png",
+    "search": [
+      667,
+      34,
+      1118,
+      221
+    ],
+    "threshold": 0.9
+  },
+  "auto_confirm": {
+    "file": "auto_confirm.png",
+    "search": [
+      1141,
+      645,
+      1426,
+      828
+    ],
+    "threshold": 0.9
+  },
+  "auto_cancel": {
+    "file": "auto_cancel.png",
+    "search": [
+      777,
+      645,
+      1058,
+      828
+    ],
+    "threshold": 0.9
+  },
+  "auto_entry": {
+    "file": "auto_entry.png",
+    "search": [
+      0,
+      277,
+      161,
+      474
     ],
     "threshold": 0.9
   }
