@@ -28,6 +28,7 @@ python -m ruff check .              # 静态检查
 python -m ruff format --check .     # 格式检查
 python -m tools.selfcheck --list    # 校验模板配置与图片一一对应
 python -m tools.calibrate           # 启动校准窗口
+python -m tools.mapread <png>       # 读一张图里的地宫列表（OCR）
 ```
 
 ## 模拟器与 ADB
@@ -106,6 +107,7 @@ python -m tools.harvest --review battle --truth 1,2
 - `--auto` 抓一帧存 `<root>/<phase>/frames/frame_0001.png`，并留一张长边 1280 的 `preview_latest.png`（看图定位用），同时打印该相已知模板的命中分。
 - `--box x1,y1,x2,y2` 是**截图设备像素**，不是逻辑像素。直接裁一条草稿，并留 `preview_<name>.png`（橙框=裁剪框、蓝框=实际搜索范围）。坐标换算和窗口共用 `build_draft`，两条路产物完全一致。
 - `--frame` 指定来源帧，默认取最新一帧；`--name` 留空自动编号（`phase_a`、`phase_b`…）。
+- **`--viewport x,y,w,h` 要和运行时用同一个**（模拟器就是 `0,0,2560,1080`，`config.json` 的 profile 里记着）。留空走 `detect_viewport`：它靠亮度找黑边，而模拟器截图底边有 23 px 黑条，会被当成黑边，逻辑宽从 2133 漂到 2180。按钮类模板只掉到 0.92 还看不出来，**长文字模板直接掉到 0.46**（2026-12-14 实测：`refresh_done` 在错尺度上 0.449，钉死视口后 1.000）。草稿一旦按错的尺度存盘，并进资产后真机永远认不出来，`--review` 里还会显得"区分度很好"（因为错的尺度下全帧都没命中）。
 - 抓帧多抓几次就有了对照帧——复核靠的就是"别的界面帧上分数要低"。
 - 裁剪在**逻辑画布**上做（和 `Frame.logical_gray` 同尺度），再做一次收紧：框内按边缘能量投影收掉多余背景。收得太狠（<原框 35%）、背景全平、框小于 12 逻辑像素，一律回退原框——宁可不裁也不裁歪。
 - `search` 是裁剪框外扩 60 逻辑像素，容忍场景内位移。越出 1600 的框按 `extra_w` 左移回资产空间，`_roi` 展开后仍覆盖原位（贴右、居中两种对位都成立）。
@@ -114,6 +116,44 @@ python -m tools.harvest --review battle --truth 1,2
 - 复核退出码：`0` 出了建议阈值、`1` 有模板区分度不足、`2` 草稿或帧有问题。
 - **草稿不写 `assets/templates.json`**：那里是上过验证表的资产，工具自动追加等于放未校验数据进生产索引。确认后把图和条目并进资产表，再跑 `selfcheck` 与 `replay`。
 - `runs/harvest/` 已 gitignore。
+
+## 刷新确认框采集
+
+刷新链路（`policy._refresh_entry` → `_refresh_warning`）只把确认框叫出来就 `pause`——刷新次数不可逆，确认键留给人。停下时那张截图就是采集样本：
+
+```bash
+# 跑一轮，它会停在刷新确认框；然后
+python -m tools.refresh                        # 取 runs/evidence 里最新一次留证
+python -m tools.refresh --evidence runs/evidence/20261213-194500-pause
+python -m tools.refresh --screen runs/_probe/shot.png --viewport 0,0,2560,1080
+```
+
+- 锚点：先认 `refresh_warning`（"世界地图有尚未挑战的地宫，你确定要…"），没有就退到 `refresh_title_north` / `refresh_title`（南北两座神像的面板标题）；都不到 0.80 直接报错，不会瞎裁。
+- 对话框范围：按标题下方展开 320 逻辑像素（实测标题 y398、按钮 y599–682，正好套住「取消/确认」）。**别展开太多**：地图右下角那两个刷新/列表按钮在 y760 以下，带进来会污染候选表（第一版展开 430 就是这样，候选里混进了两颗）。
+- 产出三样：整帧进 `runs/harvest/refresh/frames/`（`--review` 直接能评）、`dialog.png` + `preview_dialog.png`、框内**绿色按钮候选**（HSV H33–52 / S≥90 / V≥60，连通块面积 ≥1200）。
+- 候选按**截图设备像素**打印，可直接喂 `python -m tools.harvest --box …`，末尾会把命令拼好。
+- 视口默认取留证里记的那个（中途重检测会让坐标整帧漂，回放必须钉死）；`--ocr` 可顺带把对话框里的字读出来。
+- 同样**不写 `assets/templates.json`**。确认按钮合并前必须跑 `--review refresh --names refresh_confirm --truth 2` 看过分离度。
+- 真机采到的记录（2026-12-13）：绿「确认」170×80，确认框帧 1.000、神像面板帧 0.329，看着很干净；但一放到 `runs/harvest/battle/frames/frame_0001.png`（自动战斗窗口）上就有 **0.888**——同一个绿按钮在多个对话框里复用，像素分不开。所以它只留在草稿目录，**不进资产、不进 `CONFIRMS`**；区分只能靠「这是哪个框」（标题模板）来做，不能靠按钮长相。
+
+## 地宫列表读取
+
+列表在大世界**右上角小地图**点开后的世界地图右栏。先截图，再跑：
+
+```bash
+adb exec-out screencap -p > runs/_probe/worldmap.png
+python -m tools.mapread runs/_probe/worldmap.png              # 默认区域（随居中面板平移）
+python -m tools.mapread runs/_probe/worldmap.png --raw        # 连 OCR 原文一起打印，校准用
+python -m tools.mapread runs/_probe/worldmap.png --box 1576,180,1836,665 --save list.png
+```
+
+- `--box` 是**逻辑坐标**（画布高 900、宽随比例），不是截图像素。不给就用 `elona.dungeon.LIST_BOX`（资产空间 1600 宽）并按 `extra_w // 2` 平移；21:9 下实际是 `(1576,180)-(1836,665)`。
+- 读出来不对先看 `--raw`：是区域偏了，还是字被读错。区域短边低于 200px 时 OCR 基本检不出字，工具会提示——改区域，别指望放大后处理。
+- 识别前会**放大 2 倍再反相**（白字灰底直接读会丢行），这是固定流程，不用手动加参数。
+- 主循环要读列表就必须装 OCR 依赖：`python -m tools.run` 启动时会检查，没装会打印提示，map 相只能靠模板走老路（读不到列表时一律 `wait`）。
+- 只认 `<名称>难度<数字>`。读不清的行原样进 `unreadable`（`dungeon:<原文>`），工具不猜名称、不猜难度。
+- 退出码：`0` 全部行读清、`1` 有读不清的行或一条都没读到、`2` 图/配置/OCR 有问题。
+- 目前**没有**"整表读完了"的判据：OCR 漏掉一整行时不会报错。所以它只回答"读到的行可信吗"，不回答"有没有漏行"。
 
 ## 录制与回放
 
@@ -156,7 +196,15 @@ python -m tools.run --seconds 1800 --rounds 5
 
 # 从地牢里接着跑（当前相不是 map 时指定）
 python -m tools.run --phase enter --steps 50
+
+# 续跑：已经选好地宫、断在找入口
+python -m tools.run --phase map --picked 2398 --steps 50
+
+# 续跑：断在挂机中（本轮自动战斗已开，不再点左侧交叉剑）
+python -m tools.run --phase enter --started --steps 50
 ```
+
+- 刷新确认框弹出后策略会 `pause` 留证（刷新次数不可逆，确认键留给人）。人工点「确认」后，从震动提示续跑 `--phase refresh`；若提示也手动关掉了，用 `--phase ferry` 走「设施传送书 → 家园 → 出口」链路，走完自动回到 `map` 读新列表。
 
 - `--dry-run` 输出里的「假想点击 N 次」是真点过的次数为零，别当成动过手。
 - 退出码：`0` 跑到步数/时限为止（含 dry-run）、`1` 策略叫停（`pause`/`abort`）、`2` 设备或资产有问题。CI 只看退出码。
@@ -183,3 +231,4 @@ GitHub Actions 在推送到 `main` 与针对 `main` 的 PR 上运行：`ruff che
 - OCR 依赖版本变动较大，`rapidocr-onnxruntime` 升级后要重跑一次文字区域的自检。
 - OCR 区域短边不要低于 200px：实测同一帧顶部条带 1600×120 检出 0 条，放宽到 1600×200 检出 19 条，把薄条带放大 2/3/4 倍或上下补边都无效。区域偏小要改区域，不要指望后处理。
 - 模型加载约 19s（首次调用），预热后单区域识别 1.6–3.2s，所以 `Vision.see` 默认不读文字，需要时显式传 `read_text=True`。
+- 地宫列表只保证"读到的行可信"，不保证"没漏行"：缺行槽检测，OCR 漏一整行时不会报 `unreadable`。刷新前要整表核对，得先补这一层。
