@@ -63,7 +63,7 @@ def spec(file: str, search, **extra) -> dict:
 
 def test_load_real_assets():
     templates = Templates(ASSETS).load()
-    assert len(templates) == 123
+    assert len(templates) == 140
     assert templates.specs["dpad_up_arrow"].direction == "up"
 
 
@@ -428,6 +428,17 @@ class FakeOcr:
         return list(self.words)
 
 
+class StubTemplates:
+    """只回放"哪几个模板命中"的假模板集：用来验按需读取的分支，不依赖真实素材。"""
+
+    def __init__(self, real, hits):
+        self.specs = real.specs
+        self._hits = hits
+
+    def match(self, frame, name, *, limit=1):
+        return self._hits.get(name, [])[:limit]
+
+
 def see_assets(tmp_path, extra_entries=None):
     """两个阶段的资产：alpha 查 a.png / b.png，beta 查 b.png。"""
     a, b = patch(seed=11), patch(seed=12)
@@ -541,6 +552,45 @@ def test_see_marks_unknown_text_region(tmp_path):
     assert "text" in obs.unreadable
 
 
+def test_see_reads_the_confirm_title_only_when_the_dialog_is_up():
+    """两种绿确认框共用一个按钮，只能读标题区分；没框的时候不该花这次 OCR。"""
+    real = Templates(ASSETS).load()
+    confirm = Hit(name="worldmap_confirm", score=0.9, box=(1174, 608, 1308, 662))
+    ocr = FakeOcr([Word(text="这个地宫的门已经消失了", box=(881, 361, 1263, 397), score=0.77)])
+    frame = frame_of(canvas())
+
+    quiet = Vision(StubTemplates(real, {}), ocr).see(frame, phase_hint="map")
+    assert quiet.words == [] and ocr.calls == []
+
+    loud = Vision(StubTemplates(real, {"worldmap_confirm": [confirm]}), ocr).see(
+        frame, phase_hint="map"
+    )
+    assert loud.text() == "这个地宫的门已经消失了"
+    assert ocr.calls == [(560, 340, 1050, 415)]
+
+
+def test_see_reads_the_battle_dialog_body_only_when_auto_confirm_is_up():
+    """挂机中的「自动战斗」弹窗要靠正文认（大爹地出现 vs 正常开挂机）；没框不读。"""
+    real = Templates(ASSETS).load()
+    confirm = Hit(name="auto_confirm", score=0.93, box=(1030, 606, 1185, 659))
+    ocr = FakeOcr(
+        [
+            Word(text="当前地图出现大爹地", box=(782, 406, 1114, 457), score=0.9),
+            Word(text="自动战斗结束", box=(1137, 408, 1360, 457), score=0.9),
+        ]
+    )
+    frame = frame_of(canvas())
+
+    quiet = Vision(StubTemplates(real, {}), ocr).see(frame, phase_hint="enter")
+    assert quiet.words == [] and ocr.calls == []
+
+    loud = Vision(StubTemplates(real, {"auto_confirm": [confirm]}), ocr).see(
+        frame, phase_hint="enter"
+    )
+    assert "大爹地" in loud.text()
+    assert ocr.calls == [(480, 340, 1110, 480)]
+
+
 def test_see_only_narrows_and_skips_ocr(tmp_path):
     templates, frame = see_assets(tmp_path)
     ocr = FakeOcr([Word(text="不该被读", box=(0, 0, 10, 10))])
@@ -580,3 +630,78 @@ def test_phase_sets_match_real_assets():
         used.update(phase_spec.templates)
     assert set(PROBE) <= set(templates.specs)
     assert used == set(templates.specs), f"未归入阶段的模板：{sorted(set(templates.specs) - used)}"
+
+
+# ---------- 高通：夜间压暗的精灵也要认得出 ----------
+
+
+def test_highpass_finds_a_sprite_that_the_night_dimmed(tmp_path):
+    """夜里大世界整片压暗：入口建筑均值 13/标准差 7.8，白天是 100/33。
+
+    掩膜路径的 `TM_CCORR_NORMED` 不减均值，暗处那座城堡掉到 0.31、连候选峰都进不去，
+    策略于是退化成"按标签偏移猜点位"，猜进右侧图标列就点开面板。高通把整体亮度拿掉后
+    同一帧上它是 0.89。这条用例直接钉住"暗的也要认出来"。
+    """
+    base = patch(40, 60, seed=13)
+    mask = np.full((40, 60), 255, np.uint8)
+    mask[:2, :] = mask[-2:, :] = mask[:, :2] = mask[:, -2:] = 0
+
+    plain = canvas(seed=6)
+    paste(plain, base, 300, 200)
+    dark = plain.copy()
+    # 只有入口那块被压到 25% 亮度（夜间地图：玩家周围一圈亮、远处压暗）
+    dark[200:240, 300:360] = (dark[200:240, 300:360] * 0.25).astype(np.uint8)
+
+    assets = build(
+        tmp_path,
+        {
+            "dim": spec("t.png", (200, 150, 700, 500), mask_file="mask.png", threshold=0.85),
+            "dim_hp": spec(
+                "t.png",
+                (200, 150, 700, 500),
+                mask_file="mask.png",
+                threshold=0.85,
+                highpass=True,
+            ),
+        },
+        {"t.png": base, "mask.png": mask},
+    )
+    templates = Templates(assets).load()
+    frame = frame_of(dark)
+
+    assert templates.specs["dim_hp"].highpass is True
+    assert templates.specs["dim"].highpass is False
+    assert templates.match(frame, "dim") == []
+    hit = templates.match(frame, "dim_hp")[0]
+    assert hit.score > 0.85 and hit.center[0] > 300
+
+
+def test_highpass_does_not_make_flat_darkness_a_hit(tmp_path):
+    """高通不等于"随便给分"：纯黑区域对同一个精灵仍不许命中。"""
+    base = patch(40, 60, seed=13)
+    mask = np.full((40, 60), 255, np.uint8)
+    img = canvas(seed=6)
+    img[:] = 6  # 整块压到近黑
+    assets = build(
+        tmp_path,
+        {"hp": spec("t.png", (0, 0, 800, 600), mask_file="m.png", highpass=True)},
+        {"t.png": base, "m.png": mask},
+    )
+    assert Templates(assets).load().match(frame_of(img), "hp") == []
+
+
+def test_entrance_sprites_report_several_hits(tmp_path):
+    """一屏可以好几座地宫：入口精灵按 role 放开到 4 颗，别只看见最亮那颗。"""
+    block = patch(40, 60, seed=17)
+    img = canvas(seed=8)
+    for x in (120, 520, 900):
+        paste(img, block, x, 300)
+    assets = build(
+        tmp_path,
+        {"ent": spec("t.png", (0, 150, 1600, 800), role="entrance")},
+        {"t.png": block},
+    )
+    vision = Vision(Templates(assets).load(), phases={"p": PhaseSpec(name="p", templates=("ent",))})
+
+    obs = vision.see(frame_of(img), phase_hint="p")
+    assert len(obs.hits["ent"]) == 3

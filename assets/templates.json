@@ -191,13 +191,23 @@
   },
   "quest_tracker_open": {
     "file": "quest_tracker_open.png",
-    "search": [1310, 180, 1458, 275],
-    "threshold": 0.90
+    "search": [
+      1310,
+      180,
+      1458,
+      275
+    ],
+    "threshold": 0.9
   },
   "quest_tracker_collapsed": {
     "file": "quest_tracker_collapsed.png",
-    "search": [1310, 180, 1458, 275],
-    "threshold": 0.90
+    "search": [
+      1310,
+      180,
+      1458,
+      275
+    ],
+    "threshold": 0.9
   },
   "menu_launcher": {
     "file": "menu_launcher.png",
@@ -444,6 +454,37 @@
     ],
     "threshold": 0.84
   },
+  "minimap_button": {
+    "file": "minimap_button.png",
+    "search": [
+      1380,
+      0,
+      1600,
+      130
+    ],
+    "threshold": 0.9
+  },
+  "worldmap_close": {
+    "file": "worldmap_close.png",
+    "mask_file": "worldmap_close_mask.png",
+    "search": [
+      1464,
+      0,
+      1600,
+      130
+    ],
+    "threshold": 0.9
+  },
+  "worldmap_confirm": {
+    "file": "worldmap_confirm.png",
+    "search": [
+      878,
+      561,
+      1132,
+      735
+    ],
+    "threshold": 0.85
+  },
   "map_player": {
     "file": "map_player.png",
     "mask_file": "map_player_mask.png",
@@ -470,11 +511,12 @@
     ],
     "threshold": 0.78,
     "role": "entrance",
-    "kind": "\u68ee\u6797",
+    "kind": "森林",
     "anchor": [
       54,
       59
-    ]
+    ],
+    "highpass": true
   },
   "entrance_castle": {
     "file": "entrance_castle.png",
@@ -487,11 +529,12 @@
     ],
     "threshold": 0.78,
     "role": "entrance",
-    "kind": "\u57ce\u5821",
+    "kind": "城堡",
     "anchor": [
       48,
       64
-    ]
+    ],
+    "highpass": true
   },
   "entrance_castle_dpad": {
     "file": "entrance_castle_dpad.png",
@@ -504,11 +547,12 @@
     ],
     "threshold": 0.78,
     "role": "entrance",
-    "kind": "\u57ce\u5821",
+    "kind": "城堡",
     "anchor": [
       48,
       64
-    ]
+    ],
+    "highpass": true
   },
   "entrance_cave": {
     "file": "entrance_cave.png",
@@ -521,11 +565,12 @@
     ],
     "threshold": 0.78,
     "role": "entrance",
-    "kind": "\u6d1e\u7a9f",
+    "kind": "洞窟",
     "anchor": [
       48,
       44
-    ]
+    ],
+    "highpass": true
   },
   "entrance_tower": {
     "file": "entrance_tower.png",
@@ -538,11 +583,12 @@
     ],
     "threshold": 0.78,
     "role": "entrance",
-    "kind": "\u5854",
+    "kind": "塔",
     "anchor": [
       44,
       55
-    ]
+    ],
+    "highpass": true
   },
   "entrance_tower_top": {
     "file": "entrance_tower_top.png",
@@ -555,11 +601,12 @@
     ],
     "threshold": 0.78,
     "role": "entrance",
-    "kind": "\u5854",
+    "kind": "塔",
     "anchor": [
       37,
       54
-    ]
+    ],
+    "highpass": true
   },
   "entrance_forest_crown": {
     "file": "entrance_forest_crown.png",
@@ -572,11 +619,12 @@
     ],
     "threshold": 0.94,
     "role": "entrance",
-    "kind": "\u68ee\u6797",
+    "kind": "森林",
     "anchor": [
       54,
       59
-    ]
+    ],
+    "highpass": true
   },
   "encounter_arrow": {
     "file": "encounter_arrow.png",
@@ -875,12 +923,12 @@
     ],
     "threshold": 0.88
   },
-  "city_map_\u5361\u666e\u5c14\u6e2f": {
-    "file": "city_map_\u5361\u666e\u5c14\u6e2f.png",
-    "mask_file": "city_map_\u5361\u666e\u5c14\u6e2f_mask.png",
+  "city_map_卡普尔港": {
+    "file": "city_map_卡普尔港.png",
+    "mask_file": "city_map_卡普尔港_mask.png",
     "role": "city_map",
-    "city": "\u5361\u666e\u5c14\u6e2f",
-    "region": "\u5317\u90e8",
+    "city": "卡普尔港",
+    "region": "北部",
     "anchor": [
       32,
       39
@@ -893,12 +941,12 @@
       740
     ]
   },
-  "city_map_\u97e6\u5c14\u5c3c\u65af": {
-    "file": "city_map_\u97e6\u5c14\u5c3c\u65af.png",
-    "mask_file": "city_map_\u97e6\u5c14\u5c3c\u65af_mask.png",
+  "city_map_韦尔尼斯": {
+    "file": "city_map_韦尔尼斯.png",
+    "mask_file": "city_map_韦尔尼斯_mask.png",
     "role": "city_map",
-    "city": "\u97e6\u5c14\u5c3c\u65af",
-    "region": "\u5317\u90e8",
+    "city": "韦尔尼斯",
+    "region": "北部",
     "anchor": [
       32,
       39
@@ -911,12 +959,12 @@
       740
     ]
   },
-  "city_map_\u5e15\u7f57\u7c73\u4e9a": {
-    "file": "city_map_\u5e15\u7f57\u7c73\u4e9a.png",
-    "mask_file": "city_map_\u5e15\u7f57\u7c73\u4e9a_mask.png",
+  "city_map_帕罗米亚": {
+    "file": "city_map_帕罗米亚.png",
+    "mask_file": "city_map_帕罗米亚_mask.png",
     "role": "city_map",
-    "city": "\u5e15\u7f57\u7c73\u4e9a",
-    "region": "\u5317\u90e8",
+    "city": "帕罗米亚",
+    "region": "北部",
     "anchor": [
       32,
       39
@@ -929,12 +977,12 @@
       740
     ]
   },
-  "city_map_\u7279\u5c14\u6590": {
-    "file": "city_map_\u7279\u5c14\u6590.png",
-    "mask_file": "city_map_\u7279\u5c14\u6590_mask.png",
+  "city_map_特尔斐": {
+    "file": "city_map_特尔斐.png",
+    "mask_file": "city_map_特尔斐_mask.png",
     "role": "city_map",
-    "city": "\u7279\u5c14\u6590",
-    "region": "\u5317\u90e8",
+    "city": "特尔斐",
+    "region": "北部",
     "anchor": [
       32,
       39
@@ -947,12 +995,12 @@
       740
     ]
   },
-  "city_map_\u7ea6\u6069\u6751": {
-    "file": "city_map_\u7ea6\u6069\u6751.png",
-    "mask_file": "city_map_\u7ea6\u6069\u6751_mask.png",
+  "city_map_约恩村": {
+    "file": "city_map_约恩村.png",
+    "mask_file": "city_map_约恩村_mask.png",
     "role": "city_map",
-    "city": "\u7ea6\u6069\u6751",
-    "region": "\u5317\u90e8",
+    "city": "约恩村",
+    "region": "北部",
     "anchor": [
       32,
       39
@@ -965,12 +1013,12 @@
       740
     ]
   },
-  "city_map_\u9c81\u7c73\u827e\u65af\u7279": {
-    "file": "city_map_\u9c81\u7c73\u827e\u65af\u7279.png",
-    "mask_file": "city_map_\u9c81\u7c73\u827e\u65af\u7279_mask.png",
+  "city_map_鲁米艾斯特": {
+    "file": "city_map_鲁米艾斯特.png",
+    "mask_file": "city_map_鲁米艾斯特_mask.png",
     "role": "city_map",
-    "city": "\u9c81\u7c73\u827e\u65af\u7279",
-    "region": "\u5317\u90e8",
+    "city": "鲁米艾斯特",
+    "region": "北部",
     "anchor": [
       32,
       39
@@ -983,12 +1031,12 @@
       740
     ]
   },
-  "city_map_\u6258\u9a6c\u7279": {
-    "file": "city_map_\u6258\u9a6c\u7279.png",
-    "mask_file": "city_map_\u6258\u9a6c\u7279_mask.png",
+  "city_map_托马特": {
+    "file": "city_map_托马特.png",
+    "mask_file": "city_map_托马特_mask.png",
     "role": "city_map",
-    "city": "\u6258\u9a6c\u7279",
-    "region": "\u5357\u90e8",
+    "city": "托马特",
+    "region": "南部",
     "anchor": [
       32,
       39
@@ -1001,12 +1049,12 @@
       740
     ]
   },
-  "city_map_\u83b1\u8335\u65af\u8d6b\u5c14": {
-    "file": "city_map_\u83b1\u8335\u65af\u8d6b\u5c14.png",
-    "mask_file": "city_map_\u83b1\u8335\u65af\u8d6b\u5c14_mask.png",
+  "city_map_莱茵斯赫尔": {
+    "file": "city_map_莱茵斯赫尔.png",
+    "mask_file": "city_map_莱茵斯赫尔_mask.png",
     "role": "city_map",
-    "city": "\u83b1\u8335\u65af\u8d6b\u5c14",
-    "region": "\u5357\u90e8",
+    "city": "莱茵斯赫尔",
+    "region": "南部",
     "anchor": [
       32,
       39
@@ -1019,12 +1067,12 @@
       740
     ]
   },
-  "city_scene_\u6258\u9a6c\u7279": {
-    "file": "city_scene_\u6258\u9a6c\u7279.png",
-    "mask_file": "city_scene_\u6258\u9a6c\u7279_mask.png",
+  "city_scene_托马特": {
+    "file": "city_scene_托马特.png",
+    "mask_file": "city_scene_托马特_mask.png",
     "role": "city_scene",
-    "city": "\u6258\u9a6c\u7279",
-    "region": "\u5357\u90e8",
+    "city": "托马特",
+    "region": "南部",
     "anchor": [
       60,
       125
@@ -1037,12 +1085,12 @@
       895
     ]
   },
-  "city_scene_\u6258\u9a6c\u7279_roof": {
-    "file": "city_scene_\u6258\u9a6c\u7279_roof.png",
-    "mask_file": "city_scene_\u6258\u9a6c\u7279_roof_mask.png",
+  "city_scene_托马特_roof": {
+    "file": "city_scene_托马特_roof.png",
+    "mask_file": "city_scene_托马特_roof_mask.png",
     "role": "city_scene",
-    "city": "\u6258\u9a6c\u7279",
-    "region": "\u5357\u90e8",
+    "city": "托马特",
+    "region": "南部",
     "anchor": [
       60,
       125
@@ -1055,12 +1103,12 @@
       895
     ]
   },
-  "city_scene_\u97e6\u5c14\u5c3c\u65af": {
-    "file": "city_scene_\u97e6\u5c14\u5c3c\u65af.png",
-    "mask_file": "city_scene_\u97e6\u5c14\u5c3c\u65af_mask.png",
+  "city_scene_韦尔尼斯": {
+    "file": "city_scene_韦尔尼斯.png",
+    "mask_file": "city_scene_韦尔尼斯_mask.png",
     "role": "city_scene",
-    "city": "\u97e6\u5c14\u5c3c\u65af",
-    "region": "\u5317\u90e8",
+    "city": "韦尔尼斯",
+    "region": "北部",
     "anchor": [
       136,
       165
@@ -1251,7 +1299,12 @@
   },
   "wardrobe_hanger": {
     "file": "wardrobe_hanger.png",
-    "search": [470, 15, 644, 128],
+    "search": [
+      470,
+      15,
+      644,
+      128
+    ],
     "threshold": 0.9
   },
   "facility_read": {
@@ -1267,9 +1320,17 @@
   },
   "backpack_handle": {
     "file": "backpack_handle.png",
-    "search": [800, 480, 1600, 900],
+    "search": [
+      800,
+      480,
+      1600,
+      900
+    ],
     "threshold": 0.84,
-    "anchor": [26, 32],
+    "anchor": [
+      26,
+      32
+    ],
     "role": "facility_ui"
   },
   "backpack_safe": {
@@ -1455,6 +1516,16 @@
     ],
     "threshold": 0.9
   },
+  "entrance_go": {
+    "file": "entrance_go.png",
+    "search": [
+      1138,
+      542,
+      1429,
+      745
+    ],
+    "threshold": 0.85
+  },
   "enter_confirm_cancel": {
     "file": "enter_confirm_cancel.png",
     "search": [
@@ -1478,12 +1549,12 @@
   "auto_confirm": {
     "file": "auto_confirm.png",
     "search": [
-      1141,
-      645,
-      1426,
-      828
+      560,
+      500,
+      1430,
+      830
     ],
-    "threshold": 0.9
+    "threshold": 0.65
   },
   "auto_cancel": {
     "file": "auto_cancel.png",
@@ -1504,5 +1575,141 @@
       474
     ],
     "threshold": 0.9
+  },
+  "refresh_use": {
+    "file": "refresh_use.png",
+    "search": [
+      941,
+      482,
+      1212,
+      681
+    ],
+    "threshold": 0.85
+  },
+  "refresh_done": {
+    "file": "refresh_done.png",
+    "search": [
+      791,
+      306,
+      1362,
+      458
+    ],
+    "threshold": 0.85
+  },
+  "event_avoid": {
+    "file": "event_avoid.png",
+    "search": [
+      971,
+      550,
+      1239,
+      680
+    ],
+    "threshold": 0.85
+  },
+  "event_fight": {
+    "file": "event_fight.png",
+    "search": [
+      971,
+      440,
+      1239,
+      580
+    ],
+    "threshold": 0.85
+  },
+  "event_resist": {
+    "file": "event_resist.png",
+    "search": [
+      960,
+      430,
+      1240,
+      580
+    ],
+    "threshold": 0.85
+  },
+  "event_grumble": {
+    "file": "event_grumble.png",
+    "search": [
+      960,
+      540,
+      1240,
+      690
+    ],
+    "threshold": 0.85
+  },
+  "wild_label": {
+    "file": "wild_label.png",
+    "search": [
+      1440,
+      190,
+      1585,
+      280
+    ],
+    "threshold": 0.85
+  },
+  "wild_exit": {
+    "file": "wild_exit.png",
+    "search": [
+      40,
+      260,
+      250,
+      410
+    ],
+    "threshold": 0.8,
+    "role": "locator"
+  },
+  "bag_button": {
+    "file": "bag_button.png",
+    "search": [
+      1300,
+      750,
+      1430,
+      880
+    ],
+    "threshold": 0.8,
+    "role": "ferry_ui"
+  },
+  "facility_book": {
+    "file": "facility_book.png",
+    "search": [
+      1340,
+      95,
+      1420,
+      185
+    ],
+    "threshold": 0.85,
+    "role": "ferry_ui"
+  },
+  "facility_home": {
+    "file": "facility_home.png",
+    "search": [
+      580,
+      280,
+      740,
+      360
+    ],
+    "threshold": 0.85,
+    "role": "ferry_ui"
+  },
+  "scene_counter": {
+    "file": "scene_counter.png",
+    "search": [
+      1130,
+      0,
+      1240,
+      60
+    ],
+    "threshold": 0.82,
+    "role": "ferry_ui"
+  },
+  "home_local_exit": {
+    "file": "home_local_exit.png",
+    "search": [
+      850,
+      660,
+      920,
+      735
+    ],
+    "threshold": 0.8,
+    "role": "ferry_ui"
   }
 }

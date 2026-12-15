@@ -26,8 +26,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from . import dungeon
 from .geometry import Frame
-from .models import LOGICAL_H, LOGICAL_W, Hit, Observation, Word
+from .models import LOGICAL_H, LOGICAL_W, Dungeon, Entrance, Hit, Observation, Word
 
 DEFAULT_THRESHOLD = 0.9
 DIRECTIONS = ("up", "down", "left", "right")
@@ -49,6 +50,7 @@ class Spec:
     mask: Path | None = None
     anchor: tuple[int, int] | None = None
     direction: str | None = None
+    highpass: bool = False
     meta: dict[str, str] = field(default_factory=dict)
 
 
@@ -186,6 +188,7 @@ class Templates:
             mask=mask,
             anchor=anchor,
             direction=_direction_of(name, entry),
+            highpass=bool(entry.get("highpass", False)),
             meta={k: str(entry[k]) for k in _META_KEYS if k in entry},
         )
 
@@ -224,6 +227,11 @@ class Templates:
             return []
 
         mask = self._mask(spec)
+        if spec.highpass:
+            # 只在需要「夜里也认得出」的精灵上开：高通把整体亮度从图里拿掉，暗处那座
+            # 才能和亮处那座一起进候选（见 `_highpass`）。
+            template = _highpass(template)
+            roi = _highpass(roi)
         if mask is None:
             result = cv2.matchTemplate(roi, template, cv2.TM_CCOEFF_NORMED)
         else:
@@ -250,7 +258,12 @@ class Templates:
             ] = -1.0
 
             patch = roi[loc[1] : loc[1] + th, loc[0] : loc[0] + tw]
-            score = _verify_score(template, patch, mask)
+            # 高通图上的对比度比没有意义：夜里那座城堡的细节对比度只有模板的 20%，而
+            # 纯黑地面的噪声反而有 27%——按比值卡会「放过噪声、扔掉正主」。这条路改由
+            # 相关值自己判定（同一帧正主 0.89/0.95，第三名 0.38）。
+            score = _verify_score(
+                template, patch, mask, min_ratio=0.0 if spec.highpass else _MIN_CONTRAST_RATIO
+            )
             if score < 0.0:
                 # 近常数块等退化场景，cv2 给的分数不可信，丢弃并继续找下一个峰
                 continue
@@ -265,7 +278,29 @@ class Templates:
         return hits
 
 
-def _verify_score(template: np.ndarray, patch: np.ndarray, mask: np.ndarray | None) -> float:
+def _highpass(image: np.ndarray, kernel: int = 31) -> np.ndarray:
+    """减掉大尺度背景，只留图案细节（float32）。
+
+    夜里大世界整片被压暗：同一座城堡，亮处均值 100/标准差 33，暗处均值 13/标准差 7.8。
+    掩膜路径用的 `TM_CCORR_NORMED` 不减均值，本质是余弦相似度，暗区的分数直接掉到 0.31，
+    正主连候选峰都进不去——策略于是退化成"按标签偏移猜点位"，猜进右侧图标列就点开面板。
+    高通（减去 31px 高斯模糊）把整体亮度拿掉，同一帧上暗的那座 0.31 → 0.89、亮的仍是
+    0.95，第三名只有 0.38，区分度反而更大。
+
+    只给「需要在明暗不均的地图上认出来」的精灵开（`highpass: true`）：按钮、标题这类
+    界面元素本来就在恒定亮度的面板上，加了只是白算一次卷积。
+    """
+    work = image.astype(np.float32)
+    return work - cv2.GaussianBlur(work, (kernel, kernel), 0)
+
+
+def _verify_score(
+    template: np.ndarray,
+    patch: np.ndarray,
+    mask: np.ndarray | None,
+    *,
+    min_ratio: float = _MIN_CONTRAST_RATIO,
+) -> float:
     """用 float64 复算候选峰的相关值，返回负数表示不可信。
 
     两条实测出来的坑：
@@ -295,7 +330,7 @@ def _verify_score(template: np.ndarray, patch: np.ndarray, mask: np.ndarray | No
         a = a - mean_a
         b = b - mean_b
     else:
-        if std_b < _MIN_CONTRAST_RATIO * std_a:
+        if std_b < min_ratio * std_a:
             return -1.0
         # 掩膜路径也必须去均值。`TM_CCORR_NORMED` 不减均值，等价于比"亮度分布"而不是
         # 比图案：实测城市空地对着 tomat_world_portal 报 0.990，去均值后只有 0.209，
@@ -340,6 +375,34 @@ class PhaseSpec:
 # 阶段集合与 `models.Observation.phase` 同名：map → enter → battle → settle → exit → refresh。
 # 划分依据是模板的 role / kind / city 语义，属于**暂定**分类：真实帧覆盖各阶段后，
 # 应按“哪些模板当时确实出现在屏幕上”重新裁一遍，现在别当成结论。
+# 只有这些相会去读地宫列表：读一次 2–3s，不能进默认路径。
+_LIST_PHASES = ("map",)
+
+# 确认弹窗标题那一行（资产空间）。「确定要前往该随机地宫吗？」实测 (865,364)-(1267,396)，
+# 「这个地宫的门已经消失了」(881,361)-(1263,397)——同一行，取够宽的带即可。
+# 弹窗跟面板一样居中，所以按 `extra_w // 2` 平移。
+CONFIRM_BOX = (560, 340, 1050, 415)
+# 「难度 xxxx」标签只出现在可玩区域里：上面是状态条 HUD（到 y≈110），下面是底部
+# 快捷栏（从 y≈760 起）。整帧 2133×900 扫一遍 18s，裁成这条带 12s，同一帧结果一致。
+ENTRANCE_TOP = 120
+ENTRANCE_BOTTOM = 800
+# 只有 map 相那个绿确认框有歧义（`exit` 相也命中同一张模板，但语义唯一）
+_CONFIRM_TEXT_PHASES = ("map",)
+# 「自动战斗」弹窗（enter/battle 相，`auto_confirm` 命中）的正文行，两种：
+#   「当前地图出现大爹地，自动战斗结束」逻辑 (782,406)-(1360,457)
+#   「自动战斗意外终止了，是否继续」  逻辑 (829,363)-(1303,401)
+# 资产空间矩形（居中按 extra_w // 2 平移），取两行并集并留余量。
+AUTO_STOP_BOX = (480, 340, 1110, 480)
+_AUTO_TEXT_PHASES = ("enter", "battle")
+
+
+def _shift(frame: Frame, box: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    """资产空间矩形 → 当前画布（居中元素按 `extra_w // 2` 平移）。"""
+    x1, y1, x2, y2 = box
+    dx = max(0, frame.extra_w) // 2
+    return x1 + dx, y1, x2 + dx, y2
+
+
 PHASES: dict[str, PhaseSpec] = {
     "map": PhaseSpec(
         name="map",
@@ -352,7 +415,16 @@ PHASES: dict[str, PhaseSpec] = {
             "exit_shortcut",
             "refresh_button",
             "refresh_title",
+            # 神像面板（天之荷鲁斯雕像 / 地之欧巴德斯神像）是刷新入口的下一段，居中模态，
+            # 压在列表上；两张标题都要采，看不见它就会对着面板后面的列表行瞎点。
+            "refresh_title_north",
             "refresh_notice",
+            # 刷新确认框（“世界地图有尚未挑战的地宫，你确定要…”）就压在列表上，是模态的。
+            # 这一相必须采到它：少了它，`map` 相看不见框，会对着框后面的刷新入口连点。
+            "refresh_warning",
+            # 面板里的「使用」：单帧采的草稿也已并进资产（`refresh_use`，见架构文档
+            # 「刷新链路」），它只在面板底部那一小片 search 里可能命中。
+            "refresh_use",
             "hud",
             "hud_toggle",
             "dpad_up_arrow",
@@ -379,6 +451,30 @@ PHASES: dict[str, PhaseSpec] = {
             "scene_player_top_left",
             "scene_player_profile_left",
             "scene_player_profile_right",
+            "worldmap_close",
+            "worldmap_confirm",
+            # 刷新收尾提示「你感觉脚下的大地在微微震动」：`map` 相也要看见它
+            # （重启脚本时可能正停在上面），否则会在它盖着的列表行上瞎点。
+            "refresh_done",
+            # 传送落地后点入口会弹「入口出现在你眼前」的框，前往键就长这样。
+            # 这一相必须采到它：少了它，框一弹出来就成了"屏幕上一块看不见的玻璃"，
+            # 后面的点击全落在框外被吞掉（2026-12-13 真机：同一点位点了 24 次）。
+            # 这个框的按钮比 `enter_confirm_go` 那套大一圈（171×83 vs 167×83），
+            # 同一张模板套不住，所以单独采一条。
+            "entrance_go",
+            "enter_confirm_go",
+            "enter_confirm_cancel",
+            "minimap_button",
+            # 大世界随机遭遇模态框（「开战 / 回避」「奋起反抗 / 我投降」「可恶……」）。
+            # 框开着时大世界 HUD 被遮、点击全被吞，不认出来就会对着后面的入口标签空点；
+            # `map → event` 靠它们触发。右上角「野外」标签标出野外战斗场景（`map → wild`）。
+            "event_avoid",
+            "event_resist",
+            "event_grumble",
+            "wild_label",
+            # 跨相哨兵：进本后左边会出现交叉剑。世界地图/大世界里实测 0.38–0.48，
+            # 地牢内 0.99（已开自动时图标变金掉到 0.87），隔着 0.4 的分差。
+            "auto_entry",
         ),
         flags=(
             ("hud", "hud"),
@@ -419,6 +515,11 @@ PHASES: dict[str, PhaseSpec] = {
             "auto_cancel",
             "auto_entry",
             "settlement",
+            # 地牢里的楼梯/离开键：挂机判定要用它。`auto_entry` 在「已开自动」时会变成
+            # 金色，分数从 0.945 掉到 0.795（低于阈值 0.9），单靠它判「还在本里」会漏帧，
+            # 挂机 30s 就被 stall 闸误杀（2026-12-14 真机第二轮）。楼梯键在城里不存在，
+            # 是本里最稳的一条证据（0.937）。
+            "exit_shortcut",
             "world_map",
         ),
         flags=(
@@ -531,9 +632,11 @@ PHASES: dict[str, PhaseSpec] = {
             "city_local_exit_right",
             "dpad_up_arrow",
             "hud",
+            "hud_toggle",
             "map_close",
             "map_player",
             "world_map",
+            "worldmap_confirm",
         ),
         flags=(
             ("dpad", "dpad_up_arrow"),
@@ -541,6 +644,65 @@ PHASES: dict[str, PhaseSpec] = {
             ("world_map_open", "world_map"),
         ),
         text=(),
+    ),
+    "event": PhaseSpec(
+        name="event",
+        templates=(
+            "event_avoid",
+            "event_fight",
+            "event_resist",
+            "event_grumble",
+            "wild_label",
+            "hud",
+        ),
+        flags=(("hud", "hud"),),
+    ),
+    # 野外战斗场景（强盗/魔物遭遇被拖进的小地图）：右上角「野外」标签是它唯一的证据
+    # （其它 HUD/小地图/方向键图标与大世界一模一样，模板分不开）。
+    "wild": PhaseSpec(
+        name="wild",
+        templates=("wild_label", "wild_exit", "hud", "world_map"),
+    ),
+    # 设施传送链路（刷新后要进一次小地图场景再出来才会重新生成地宫）：关世界地图 →
+    # 背包（底部背包图标）→ 设施传送书格子 → 详情「阅读」→「选择返回的设施」点「家园」→
+    # 「确定传送吗？」确认 → 加载后落到带 `scene_counter` 的小地图场景。
+    "ferry": PhaseSpec(
+        name="ferry",
+        templates=(
+            # 续跑兜底：重启脚本时可能还停在刷新警告框/震动提示上
+            "refresh_warning",
+            "refresh_done",
+            "world_map",
+            "refresh_button",
+            "worldmap_close",
+            "bag_button",
+            "inventory_close",
+            "facility_book",
+            "facility_read",
+            "facility_home",
+            "facility_transfer_confirm",
+            "hud",
+            # 转移 `ferry → scene` 的证据：加载落地后顶部出现「道具：xxx/200」
+            "scene_counter",
+        ),
+        flags=(
+            ("hud", "hud"),
+            ("world_map_open", "world_map"),
+            ("refresh_warning", "refresh_warning"),
+        ),
+    ),
+    # 小地图场景（家园）：顶部有「道具：xxx/200」计数。点右上角小地图开本地地图（出口标记
+    # `home_local_exit` 在本地地图上），点出口走回大世界（底部背包图标 `bag_button` 重新出现）。
+    "scene": PhaseSpec(
+        name="scene",
+        templates=(
+            "scene_counter",
+            "home_local_exit",
+            "bag_button",
+            "hud",
+            "wild_label",
+        ),
+        flags=(("hud", "hud"),),
     ),
     "refresh": PhaseSpec(
         name="refresh",
@@ -551,6 +713,10 @@ PHASES: dict[str, PhaseSpec] = {
             "refresh_close",
             "refresh_close_north",
             "refresh_button",
+            "refresh_use",
+            # 刷新收尾提示（「你感觉脚下的大地在微微震动」）：确认框过掉之后才出现，
+            # 是这条链路真正的最后一步。
+            "refresh_done",
             "refresh_notice",
             "loading_text",
             "video_title",
@@ -616,21 +782,26 @@ class Vision:
         *,
         phase_hint: str = "unknown",
         only: list[str] | None = None,
+        also: tuple[str, ...] = (),
         read_text: bool = False,
         text_box: tuple[int, int, int, int] | None = None,
+        read_list: bool = False,
+        read_entrance: bool = False,
     ) -> Observation:
         """产出一帧 Observation：命中的模板、可读文字、读不出来的项。
 
         `phase_hint` 由策略侧传入（阶段机自己知道该查什么），这里不做阶段识别：
         识别需要跨阶段扫全量，和“按阶段裁剪”自相矛盾。`only` 用于临时收窄到几个
-        模板（例如只想知道“关闭按钮还在不在”）。
+        模板（例如只想知道“关闭按钮还在不在”）。`also` 在该相采样集之外**追加**几个
+        模板：只在特定条件下才需要的东西（例如「已选地宫、地图已关」时才找入口精灵）
+        走这里，别塞进 `PhaseSpec.templates` 让每一帧都白扫。
 
         `read_text` 默认关闭：一次典型识别 1.6–3.2s（1600×240 区域 3.2s、1600×900 整帧
         2.9s），比模板匹配贵一个量级，只能按需读（列表类界面、需要确认提示语时）。
         打开时读 `PhaseSpec.text`，或用 `text_box` 指定单个区域。
         """
         spec = self.spec(phase_hint)
-        names = tuple(only) if only is not None else spec.templates
+        names = tuple(only) if only is not None else spec.templates + tuple(also)
         hits, missing = self._sample(frame, names)
         unreadable = [f"template:{n}" for n in missing]
         if phase_hint not in self.phases:
@@ -642,6 +813,46 @@ class Vision:
             if problem:
                 unreadable.append(problem)
 
+        # 绿「确认」弹窗的正文按相位各读一行：金额/提示语决定语义，按钮像素认不出来。
+        # 1) map 相世界地图那个框：「确定要前往该随机地宫吗？」vs「这个地宫的门已经消失了」；
+        # 2) enter/battle 相地牢里的「自动战斗」框：正常开挂机 vs「当前地图出现大爹地，
+        #    自动战斗结束」（后者要关掉提示、离开这座去下一座）。
+        # 只在框真的出现时才读（约 0.9s/次），不进常规路径；`exit` 相的那个
+        # 「确认回城」不需要读，别白花。
+        dialog: tuple[int, int, int, int] | None = None
+        if not words and self.ocr is not None:
+            if phase_hint in _CONFIRM_TEXT_PHASES and "worldmap_confirm" in hits:
+                dialog = CONFIRM_BOX
+            elif phase_hint in _AUTO_TEXT_PHASES and "auto_confirm" in hits:
+                dialog = AUTO_STOP_BOX
+        if dialog is not None:
+            words, problem = self._read(frame, spec, _shift(frame, dialog))
+            if problem:
+                unreadable.append(problem)
+
+        dungeons: tuple[Dungeon, ...] = ()
+        if (
+            read_list
+            and phase_hint in _LIST_PHASES
+            and ("world_map" in hits or "refresh_button" in hits)
+        ):
+            read = self.read_dungeons(frame)
+            dungeons = read.dungeons
+            unreadable.extend(read.unreadable)
+
+        # 大世界入口：只在「刚选完地宫、地图已关」的过渡期读。整帧读一次 18s，裁掉
+        # 顶栏和底部 HUD 后 12s，结果一字不差（同一帧实测 2398/1093 两个都读到）。
+        entrances: tuple[Entrance, ...] = ()
+        if read_entrance and "world_map" not in hits and "refresh_button" not in hits:
+            entrances = dungeon.read_entrances(
+                self.ocr, frame, (0, ENTRANCE_TOP, frame.logical_w, ENTRANCE_BOTTOM)
+            )
+            if not entrances:
+                unreadable.append("entrance")
+            # 点位一律以入口精灵为准，标签只负责难度：标签推算的固定偏移在「标签被 HUD
+            # 挤开」或「入口画在标签斜上方」时会指到空地/快捷图标上（实测点开道具面板）。
+            entrances = dungeon.snap_to_sprites(entrances, self._entrance_sprites(hits))
+
         flags = {flag: name in hits for flag, name in spec.flags if name in names}
         return Observation(
             phase=phase_hint,
@@ -650,8 +861,44 @@ class Vision:
             words=words,
             flags=flags,
             unreadable=unreadable,
+            dungeons=dungeons,
+            entrances=entrances,
             ts=time.time(),
         )
+
+    def _entrance_sprites(
+        self, hits: dict[str, list[Hit]]
+    ) -> tuple[tuple[str, tuple[int, int]], ...]:
+        """命中表里所有入口精灵 → `(模板名, 中心点)`，供标签点位吸附。
+
+        `role=entrance` 是资产里已经标好的语义（`entrance_castle` / `_cave` /
+        `_forest` / `_tower` …），这里只按它筛，不写死名字：新采一种地宫建筑不用改代码。
+        """
+        return tuple(
+            (name, hit.center)
+            for name, group in hits.items()
+            if self.templates.specs[name].meta.get("role") == "entrance"
+            for hit in group
+        )
+
+    def read_dungeons(
+        self,
+        frame: Frame,
+        *,
+        box: tuple[int, int, int, int] | None = None,
+        max_gap: int | None = None,
+        min_score: float = 0.5,
+    ) -> dungeon.DungeonRead:
+        """读右侧地宫列表。OCR 没接上时返回空表 + `unreadable=("ocr",)`，不抛异常。
+
+        这是**额外的**按需读取，不进 `see()` 的默认路径：单区域 1.6–3.2s，比整阶段模板
+        匹配还贵，只有要决定"选哪座地宫"时才读。
+        """
+        region = dungeon.list_box(frame, box)
+        if self.ocr is None:
+            return dungeon.DungeonRead(unreadable=("ocr",), box=region)
+        extra = {} if max_gap is None else {"max_gap": max_gap}
+        return dungeon.read(self.ocr, frame, box=box, min_score=min_score, **extra)
 
     def _sample(
         self, frame: Frame, names: tuple[str, ...]
@@ -663,7 +910,11 @@ class Vision:
             if name not in self.templates.specs:
                 missing.append(name)
                 continue
-            found = self.templates.match(frame, name)
+            # 入口精灵一屏可以有好几座（实测 2398 与 1093 同屏）。只取最高分那一颗，
+            # 永远只能看见"最亮"的那座——夜里整块地图被压暗，暗的那颗分数低 0.15–0.2，
+            # 直接被 limit=1 挤掉。其余模板（按钮、标题）本来就只有一个实例，仍旧一颗。
+            role = self.templates.specs[name].meta.get("role")
+            found = self.templates.match(frame, name, limit=4 if role == "entrance" else 1)
             if found:
                 hits[name] = found
         return hits, missing
