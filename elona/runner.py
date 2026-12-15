@@ -27,12 +27,14 @@ import numpy as np
 
 from .geometry import Frame, GeometryError, Viewport, detect_viewport
 from .models import Action, Observation
-from .policy import PhaseCtx, Step
+from .policy import LOCATORS, PhaseCtx, Step
 from .policy import step as policy_step
 from .transport import AdbError
 from .vision import TemplateError, Vision
 
 DEFAULT_INTERVAL_MS = 800
+# 进本/换图的加载黑屏最多等这么多帧，超过就当异常（防止游戏崩在黑屏里空转）
+BLANK_LIMIT = 20
 DEFAULT_EVIDENCE_DIR = Path("runs/evidence")
 
 # 停止原因。`done` 只出现在"跑够了"的正常结束上；被拦下来的一律带证据目录。
@@ -67,7 +69,8 @@ class Turn:
     stall: int
     rounds: int
     auto_started: bool
-    seconds: float
+    dungeon_picked: bool = False
+    seconds: float = 0.0
 
 
 @dataclass
@@ -138,6 +141,7 @@ class Runner:
         obs: Observation | None = None
         step: Step | None = None
         reason = ""
+        blank = 0
 
         try:
             while True:
@@ -152,9 +156,36 @@ class Runner:
                 if self._viewport is None:
                     # 首帧定死：之后所有坐标都按它换算，不再重检测
                     self._viewport = detect_viewport(image)
-                frame = Frame.capture(image, self._viewport)
+                try:
+                    frame = Frame.capture(image, self._viewport)
+                except GeometryError:
+                    # 进本/换图的加载黑屏不是故障：等下一帧再看。连续黑太久才当异常，
+                    # 否则一次传送就把整个循环停掉。
+                    blank += 1
+                    if blank > BLANK_LIMIT:
+                        raise
+                    self._sleep(max(0.2, self._limits.interval_ms / 1000))
+                    continue
+                blank = 0
+                # 右贴边点位（小地图）要按画布余量平移，必须在决策之前填好，
+                # 否则首帧 extra_w=0，第一步会点到画面中间去
+                ctx = replace(ctx, extra_w=frame.extra_w)
 
-                obs = self._vision.see(frame, phase_hint=ctx.phase)
+                # 两种 OCR 都很贵，按上一帧的证据开关：入口标签扫一片可玩区域实测 12s，
+                # 地宫列表一次 12–19s。两者互斥——列表只在世界地图开着时存在，「难度 xxxx」
+                # 只在大世界/地里出现。另外大世界地图一弹确认框，列表就不参与决策了，
+                # 那几帧别再重读；进本加载那几帧（`entering`）读入口也没用。
+                on_map = obs is not None and (
+                    obs.flags.get("world_map_open", False) or obs.find("refresh_button") is not None
+                )
+                dialog_up = obs is not None and obs.find("worldmap_confirm") is not None
+                obs = self._vision.see(
+                    frame,
+                    phase_hint=ctx.phase,
+                    also=LOCATORS if ctx.dungeon_picked else (),
+                    read_list=on_map and not dialog_up,
+                    read_entrance=ctx.dungeon_picked and ctx.entering == 0 and not on_map,
+                )
                 step = policy_step(obs, ctx)
                 action = step.action
 
@@ -166,6 +197,7 @@ class Runner:
                     stall=step.stall,
                     rounds=step.rounds,
                     auto_started=step.auto_started,
+                    dungeon_picked=step.dungeon_picked,
                     seconds=self._clock() - t0,
                 )
                 report.turns.append(turn)
@@ -184,6 +216,24 @@ class Runner:
                     stall=step.stall,
                     rounds=step.rounds,
                     auto_started=step.auto_started,
+                    dungeon_picked=step.dungeon_picked,
+                    picked_level=step.picked_level,
+                    map_taps=step.map_taps,
+                    map_wait=step.map_wait,
+                    entrance_taps=step.entrance_taps,
+                    last_entrance=step.last_entrance,
+                    entering=step.entering,
+                    dead=step.dead,
+                    dead_tries=step.dead_tries,
+                    refresh_taps=step.refresh_taps,
+                    refresh_wait=step.refresh_wait,
+                    refresh_uses=step.refresh_uses,
+                    wild_taps=step.wild_taps,
+                    ferry_taps=step.ferry_taps,
+                    ferry_wait=step.ferry_wait,
+                    scene_taps=step.scene_taps,
+                    scene_wait=step.scene_wait,
+                    scene_leaving=step.scene_leaving,
                 )
                 self._throttle(action, t0)
 
@@ -277,6 +327,22 @@ def _snapshot(obs: Observation | None, step: Step | None, ctx: PhaseCtx, reason:
         "stall": ctx.stall,
         "rounds": ctx.rounds,
         "auto_started": ctx.auto_started,
+        "dungeon_picked": ctx.dungeon_picked,
+        "picked_level": ctx.picked_level,
+        "map_taps": ctx.map_taps,
+        "map_wait": ctx.map_wait,
+        "entrance_taps": ctx.entrance_taps,
+        "dead": list(ctx.dead),
+        "dead_tries": ctx.dead_tries,
+        "refresh_taps": ctx.refresh_taps,
+        "refresh_wait": ctx.refresh_wait,
+        "refresh_uses": ctx.refresh_uses,
+        "wild_taps": ctx.wild_taps,
+        "ferry_taps": ctx.ferry_taps,
+        "ferry_wait": ctx.ferry_wait,
+        "scene_taps": ctx.scene_taps,
+        "scene_wait": ctx.scene_wait,
+        "scene_leaving": ctx.scene_leaving,
         "settle_point": list(ctx.settle_point),
         "exit_point": list(ctx.exit_point) if ctx.exit_point else None,
     }
@@ -292,6 +358,12 @@ def _snapshot(obs: Observation | None, step: Step | None, ctx: PhaseCtx, reason:
             for name, hits in obs.hits.items()
         }
         data["words"] = [{"text": w.text, "box": list(w.box)} for w in obs.words]
+        # 列表与入口候选：排查"为什么选了这座 / 为什么点这儿"只有它们能说清
+        data["dungeons"] = [asdict(row) for row in obs.dungeons]
+        data["entrances"] = [
+            {"point": list(e.point), "level": e.level, "box": list(e.box), "source": e.source}
+            for e in obs.entrances
+        ]
     if step is not None:
         data["phase_after"] = step.phase
         data["action"] = asdict(step.action)

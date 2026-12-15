@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from elona.geometry import Frame, GeometryError, Viewport
-from elona.models import Hit, Observation
+from elona.models import Dungeon, Hit, Observation
 from elona.policy import PhaseCtx
 from elona.runner import STOP_ERROR, STOP_LIMIT, STOP_PAUSE, Limits, Runner, RunReport
 from elona.transport import AdbError
@@ -56,10 +56,12 @@ class FakeVision:
     def __init__(self, *observations: Observation) -> None:
         self._list = list(observations) or [Observation(phase="map", viewport=(0, 0, 1600, 900))]
         self.calls: list[str] = []
+        self.kwargs: list[dict] = []
 
-    def see(self, frame, *, phase_hint: str = "unknown", **_kw) -> Observation:
+    def see(self, frame, *, phase_hint: str = "unknown", **kw) -> Observation:
         index = min(len(self.calls), len(self._list) - 1)
         self.calls.append(phase_hint)
+        self.kwargs.append(kw)
         return self._list[index]
 
 
@@ -201,6 +203,49 @@ def test_evidence_failure_does_not_mask_stop_reason(tmp_path: Path):
     assert report.stopped == STOP_PAUSE and "nope" in report.note
 
 
+def test_refresh_chain_stops_at_the_warning_and_keeps_evidence(tmp_path: Path):
+    """列表没活口 → 点刷新入口 → 确认框出现就停。链路终点是"框弹出来"，不是刷新完成。"""
+    rows = (Dungeon(label="塔2399", level=2399, box=(1630, 200, 1810, 230), cleared=True),)
+    button = Hit(name="refresh_button", score=0.95, box=(1450, 780, 1530, 862))
+    ready = Observation(
+        phase="map",
+        viewport=(0, 0, 1600, 900),
+        hits={
+            "world_map": [Hit("world_map", 0.97, (344, 42, 501, 84))],
+            "refresh_button": [button],
+        },
+        dungeons=rows,
+    )
+    warning = Observation(
+        phase="refresh",
+        viewport=(0, 0, 1600, 900),
+        hits={
+            "world_map": [Hit("world_map", 0.97, (344, 42, 501, 84))],
+            "refresh_warning": [Hit("refresh_warning", 0.94, (520, 470, 1112, 501))],
+        },
+        dungeons=rows,
+    )
+    adb = FakeAdb()
+    report = runner(
+        adb,
+        FakeVision(ready, warning),
+        ctx=PhaseCtx(phase="map"),
+        limits=Limits(max_steps=5),
+        evidence_dir=tmp_path,
+    ).run()
+
+    assert report.stopped == STOP_PAUSE
+    assert report.turns[0].action.kind == "tap" and "打开刷新确认框" in report.turns[0].action.note
+    # 只点了刷新入口这一下，确认键没碰（`to_device` 会带半像素舍入，比较用近似）
+    assert len(adb.taps) == 1
+    assert abs(adb.taps[0][0] - button.center[0]) <= 1
+    assert abs(adb.taps[0][1] - button.center[1]) <= 1
+    assert report.evidence is not None
+    payload = json.loads((report.evidence / "state.json").read_text(encoding="utf-8"))
+    assert payload["action"]["kind"] == "pause"
+    assert payload["refresh_taps"] == 1
+
+
 def test_adb_error_becomes_error_stop(tmp_path: Path):
     class DeadAdb(FakeAdb):
         def screenshot(self):
@@ -229,6 +274,69 @@ def test_viewport_detected_once_then_pinned():
 
     runner(adb, SpyVision(obs("hud")), viewport=None, limits=Limits(max_steps=3)).run()
     assert len(set(seen)) == 1, seen
+
+
+# ---------- OCR 开关：只按需要用 ----------
+
+
+def test_runner_reads_the_list_only_while_the_world_map_is_open():
+    """列表只在世界地图开着时存在；一次 12–19s，不能每帧照跑。"""
+    world_map = Observation(
+        phase="map",
+        viewport=(0, 0, 1600, 900),
+        hits={
+            "world_map": [Hit(name="world_map", score=0.95, box=(65, 28, 260, 107))],
+            "refresh_button": [Hit(name="refresh_button", score=0.95, box=(1400, 700, 1500, 800))],
+        },
+        flags={"world_map_open": True},
+        dungeons=(Dungeon(label="洞窟", level=2398, box=(800, 300, 1100, 340)),),
+    )
+    field = Observation(phase="map", viewport=(0, 0, 1600, 900), hits={"hud": []})
+    vision = FakeVision(world_map, field, field)
+    runner(FakeAdb(), vision, limits=Limits(max_steps=3)).run()
+    # 首帧还没有上一帧证据：先不读列表（下一步会读到），也不白扫入口
+    assert vision.kwargs[0]["read_list"] is False
+    # 第二帧看到地图开着：读列表、不读入口
+    assert vision.kwargs[1]["read_list"] is True
+    assert vision.kwargs[1]["read_entrance"] is False
+    # 第三帧地图已关、人在地里：反过来
+    assert vision.kwargs[2]["read_list"] is False
+
+
+def test_runner_stops_reading_the_list_once_the_confirm_dialog_is_up():
+    """确认框一弹出来，列表就不参与决策了，那几帧别继续烧 12–19s。"""
+    dialog = Observation(
+        phase="map",
+        viewport=(0, 0, 1600, 900),
+        hits={
+            "refresh_button": [Hit(name="refresh_button", score=0.95, box=(1400, 700, 1500, 800))],
+            "worldmap_confirm": [
+                Hit(name="worldmap_confirm", score=0.9, box=(1177, 608, 1311, 662))
+            ],
+        },
+        dungeons=(Dungeon(label="洞窟", level=2398, box=(800, 300, 1100, 340)),),
+    )
+    vision = FakeVision(dialog, dialog)
+    runner(
+        FakeAdb(),
+        vision,
+        ctx=PhaseCtx(phase="map", dungeon_picked=True, picked_level=2398),
+        limits=Limits(max_steps=2),
+    ).run()
+    assert vision.kwargs[0]["read_list"] is False
+
+
+def test_runner_skips_entrance_ocr_while_entering():
+    """「前往」按下去之后有几帧加载/黑屏，这时候读入口是白花 19s。"""
+    field = Observation(phase="map", viewport=(0, 0, 1600, 900), hits={"hud": []})
+    vision = FakeVision(field, field)
+    runner(
+        FakeAdb(),
+        vision,
+        ctx=PhaseCtx(phase="map", dungeon_picked=True, picked_level=2398, entering=2),
+        limits=Limits(max_steps=2),
+    ).run()
+    assert vision.kwargs[0]["read_entrance"] is False
 
 
 def test_observation_and_report_summary_readable():

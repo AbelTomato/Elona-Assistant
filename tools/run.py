@@ -34,12 +34,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", default="config.json", help="配置文件（取串号与视口）")
     parser.add_argument("--serial", default="", help="设备串号；默认读配置或自动发现")
     parser.add_argument(
-        "--phase", default="map", help="起始相（map/enter/battle/settle/exit/refresh）"
+        "--phase",
+        default="map",
+        help="起始相（map/enter/battle/settle/exit/refresh/ferry/scene/event/wild）",
     )
     parser.add_argument("--steps", type=int, default=0, help="最多走多少步，0 为不限")
     parser.add_argument("--seconds", type=float, default=0.0, help="最多跑多少秒，0 为不限")
     parser.add_argument("--interval", type=int, default=800, help="每步最小间隔（毫秒）")
     parser.add_argument("--rounds", type=int, default=0, help="最多几轮副本，0 为不限")
+    parser.add_argument(
+        "--picked",
+        type=int,
+        default=0,
+        help="已选中的地宫难度（断在找入口时续跑用；给了就跳过选图，直接找入口）",
+    )
+    parser.add_argument(
+        "--started",
+        action="store_true",
+        help="续跑用：本轮自动战斗已经开过（断在挂机中时不再点左侧入口）",
+    )
     parser.add_argument(
         "--viewport",
         default="",
@@ -52,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from elona import config as config_mod
     from elona.geometry import GeometryError
+    from elona.ocr import Ocr
     from elona.runner import Limits, Runner
     from elona.transport import Adb, AdbError, find_adb, resolve_serial
     from elona.vision import TemplateError, Templates, Vision
@@ -80,15 +94,22 @@ def main(argv: list[str] | None = None) -> int:
     viewport = _resolve_viewport(args.viewport, config, real, parser)
 
     try:
-        vision = Vision(Templates(Path(args.assets)).load())
+        templates = Templates(Path(args.assets)).load()
     except TemplateError as exc:
         print(f"资产加载失败：{exc}", file=sys.stderr)
         return 2
+
+    # 地宫列表只能靠 OCR 读；没装就照常跑模板流程，但 map 相会一直读不到列表
+    reader = Ocr()
+    has_ocr = reader.available()
+    vision = Vision(templates, reader if has_ocr else None)
 
     if not args.quiet:
         print(f"设备 {real} | 起始相 {args.phase} | 视口 {viewport or '首帧检测'}")
         if args.dry_run:
             print("dry-run：只决策不点击")
+        if not has_ocr:
+            print('! 没装 OCR（python -m pip install -e ".[ocr]"），地宫列表读不了')
 
     runner = Runner(
         adb,
@@ -98,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
             max_steps=args.steps,
             max_seconds=args.seconds,
         ),
-        ctx=_start_ctx(args.phase, args.rounds, config, real),
+        ctx=_start_ctx(args.phase, args.rounds, args.picked, args.started, config, real),
         viewport=viewport,
         dry_run=args.dry_run,
         evidence_dir=Path(args.evidence),
@@ -130,12 +151,20 @@ def _printer():
     return show
 
 
-def _start_ctx(phase: str, rounds: int, config, serial: str):
-    """起始上下文：校准点与视口从配置读，读不到就用策略默认值。"""
+def _start_ctx(phase: str, rounds: int, picked: int, started: bool, config, serial: str):
+    """起始上下文：校准点与视口从配置读，读不到就用策略默认值。
+
+    `picked` 非 0 表示"这一座已经选好、正在找入口"：续跑时不用再开一次世界地图。
+    """
     from elona.policy import PhaseCtx
 
     profile = config.profiles.get(serial)
     kwargs: dict = {"phase": phase, "max_rounds": rounds}
+    if picked > 0:
+        kwargs["dungeon_picked"] = True
+        kwargs["picked_level"] = picked
+    if started:
+        kwargs["auto_started"] = True
     if profile is not None and profile.ready:
         kwargs["exit_point"] = tuple(profile.exit_point)
     return PhaseCtx(**kwargs)
