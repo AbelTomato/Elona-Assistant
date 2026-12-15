@@ -10,7 +10,8 @@ from cv2 import imread  # noqa: F401  (仅为保持与其它测试一致的依�
 
 from elona import ocr as ocr_mod
 from elona.geometry import Frame, Viewport
-from elona.ocr import Ocr, OcrError, available
+from elona.models import Word
+from elona.ocr import Ocr, OcrError, available, group_rows
 from elona.vision import PhaseSpec, Templates, Vision
 
 
@@ -174,6 +175,27 @@ def test_row_splits_when_gap_exceeds_threshold():
     )
     rows = Ocr(engine=engine).row(image(), (0, 0, 1600, 900), max_gap=18)
     assert len(rows) == 2
+
+
+def test_group_rows_splits_a_row_on_a_wide_horizontal_gap():
+    """同一 y 带上的两句话不是一行：顶部「难度2399」和右边「4月10日」合在一起会把
+    难度粘成 23994，合框还横跨全屏、点位落到两者中间。"""
+    words = [
+        Word(text="难度2399", box=(758, 10, 903, 44)),
+        Word(text="4月10日黄昏", box=(1500, 12, 1967, 46)),
+    ]
+    assert len(group_rows(words, max_gap=16, max_x_gap=80)) == 2
+    # 不给横向阈值时保持旧行为（按 y 归一行）
+    assert len(group_rows(words, max_gap=16)) == 1
+
+
+def test_group_rows_keeps_a_split_label_together():
+    """「难度」「2398」被 OCR 拆成两块时横向只差几个像素，必须仍是一行。"""
+    words = [
+        Word(text="难度", box=(758, 10, 820, 44)),
+        Word(text="2398", box=(822, 12, 903, 44)),
+    ]
+    assert len(group_rows(words, max_gap=16, max_x_gap=80)) == 1
 
 
 # ---------- 与感知层联调 ----------

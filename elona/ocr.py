@@ -92,30 +92,59 @@ class Ocr:
     def row(
         self, image: np.ndarray, box: tuple[int, int, int, int], *, max_gap: int = 18
     ) -> list[list[Word]]:
-        """把文字块聚成行，供列表类界面（地宫列表/设施列表）消费。
-
-        按竖直中心聚类：与当前行中心差超过 `max_gap` 就另起一行，行内按 x 排序。
-        `max_gap` 是**中心差**阈值而不是框边距——同一行字高度不一，用边距会把大小字
-        拆成两行。
-        """
-        rows: list[list[Word]] = []
-        centers: list[float] = []
-        for word in sorted(self.read(image, box=box), key=lambda w: (w.center[1], w.center[0])):
-            cy = word.center[1]
-            if rows and abs(cy - centers[-1]) <= max_gap:
-                rows[-1].append(word)
-                centers[-1] = sum(w.center[1] for w in rows[-1]) / len(rows[-1])
-            else:
-                rows.append([word])
-                centers.append(float(cy))
-        for row in rows:
-            row.sort(key=lambda w: w.box[0])
-        return rows
+        """把文字块聚成行，供列表类界面（地宫列表/设施列表）消费。"""
+        return group_rows(self.read(image, box=box), max_gap=max_gap)
 
     def _engine_for_read(self):
         if self._engine is None:
             self._engine = _build_engine()
         return self._engine
+
+
+def group_rows(words: list[Word], *, max_gap: int = 18, max_x_gap: int = 0) -> list[list[Word]]:
+    """把文字块聚成行，行内按 x 排序。
+
+    按竖直中心聚类：与当前行中心差超过 `max_gap` 就另起一行。`max_gap` 是**中心差**
+    阈值而不是框边距——同一行字高度不一，用边距会把大小字拆成两行。
+
+    `max_x_gap > 0` 时再把同一行里横向隔得远的块拆开。屏幕上同一个 y 带经常并排放着
+    互不相关的东西：大世界顶部「难度2399」和右边的「4月10日黄昏」中心只差 10px，
+    不分家就会被当成一行——文本拼成「…难度23994月10日…」，难度读成 `23994`，
+    合框还横跨整个屏幕，反推出来的点位落在两者中间（实测落点 x=493、y=-60）。
+
+    单独拿出来是因为 `dungeon.read` 要先拿到整块词表再分行（`Ocr.row` 会自己再跑一遍
+    OCR，同一区域读两次既慢又可能给出不同结果）。
+    """
+    rows: list[list[Word]] = []
+    centers: list[float] = []
+    for word in sorted(words, key=lambda w: (w.center[1], w.center[0])):
+        cy = word.center[1]
+        if rows and abs(cy - centers[-1]) <= max_gap:
+            rows[-1].append(word)
+            centers[-1] = sum(w.center[1] for w in rows[-1]) / len(rows[-1])
+        else:
+            rows.append([word])
+            centers.append(float(cy))
+    for row in rows:
+        row.sort(key=lambda w: w.box[0])
+    if max_x_gap > 0:
+        return _split_runs(rows, max_x_gap)
+    return rows
+
+
+def _split_runs(rows: list[list[Word]], max_x_gap: int) -> list[list[Word]]:
+    """按横向间距把每行切成若干段：隔得远的两块本来就不是一句话。"""
+    runs: list[list[Word]] = []
+    for row in rows:
+        run = [row[0]]
+        for word in row[1:]:
+            if word.box[0] - run[-1].box[2] > max_x_gap:
+                runs.append(run)
+                run = [word]
+            else:
+                run.append(word)
+        runs.append(run)
+    return runs
 
 
 def _crop(
