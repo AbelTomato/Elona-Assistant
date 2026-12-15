@@ -24,7 +24,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from elona.geometry import CANVAS_H, Frame, GeometryError
+from elona.geometry import CANVAS_H, Frame, GeometryError, Viewport
 from elona.harvest import (
     DRAFTS_FILE,
     FRAME_DIR,
@@ -409,6 +409,7 @@ def take_box(
     assets: Path = Path("assets"),
     threshold: float = 0.90,
     frame_file: str = "",
+    viewport: tuple[int, int, int, int] | None = None,
 ) -> int:
     """给截图框，直接裁一条草稿（`--box` 走这里，不开窗）。"""
     frames = root / phase / FRAME_DIR
@@ -418,7 +419,7 @@ def take_box(
         return 2
     image = load_image(shot)
     try:
-        frame = Frame.capture(image)
+        frame = Frame.capture(image, Viewport(*viewport) if viewport else None)
     except GeometryError as exc:
         print(f"视口定位失败（加载中？）：{exc}")
         return 2
@@ -593,6 +594,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--box", default="", help="不开窗：给定截图框 x1,y1,x2,y2，直接裁草稿")
     parser.add_argument("--name", default="", help="配合 --box 的草稿名，留空自动编号")
     parser.add_argument("--frame", default="", help="配合 --box 的来源帧文件名，默认取最新一帧")
+    parser.add_argument(
+        "--viewport",
+        default="",
+        help="视口 x,y,w,h；留空自动检测。**要和运行时用同一个**：底边黑条会被当成黑边，"
+        "逻辑宽会从 2133 漂到 2180（差两成里的一小截），长文字模板在错的那一版上只有 0.4 分",
+    )
     parser.add_argument("--review", default="", help="复核模式：给相名，例如 --review battle")
     parser.add_argument("--truth", default="", help="复核模式：真界面帧序号，逗号分隔")
     args = parser.parse_args(argv)
@@ -609,6 +616,13 @@ def main(argv: list[str] | None = None) -> int:
                 print("--box 要四个整数：x1,y1,x2,y2")
                 return 1
             box = tuple(int(v) for v in values)
+            vp = None
+            if args.viewport.strip():
+                parts = [v.strip() for v in args.viewport.replace(" ", "").split(",")]
+                if len(parts) != 4 or not all(v.lstrip("-").isdigit() for v in parts):
+                    print("--viewport 要四个整数：x,y,w,h")
+                    return 1
+                vp = tuple(int(v) for v in parts)
             return take_box(
                 args.phase,
                 args.name,
@@ -617,6 +631,7 @@ def main(argv: list[str] | None = None) -> int:
                 assets=Path(args.assets),
                 threshold=args.threshold,
                 frame_file=args.frame,
+                viewport=vp,  # type: ignore[arg-type]
             )
         if args.auto:
             return grab(

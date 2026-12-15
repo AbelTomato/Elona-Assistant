@@ -304,6 +304,33 @@ def test_take_box_names_automatically(tmp_path):
     assert names == ["battle_a", "battle_b"]
 
 
+def test_take_box_viewport_pins_the_logical_scale(tmp_path):
+    """留空自动检测时，底边黑条会被当成黑边（逻辑宽会漂 5%）；钉死视口才对得上运行时。
+
+    2026-12-13 真机：模拟器截图底边有 23 px 黑条，`detect_viewport` 把画布读成 2559×1057，
+    逻辑宽从 2133 漂到 2180；长文字模板在错的那一版上只有 0.46 分（对的那版 1.0）。
+    """
+    root = scene_with_button(tmp_path)
+    clean = tool.take_box("battle", "clean", (390, 290, 460, 350), root=root)
+    assert clean == 0
+    shot = root / "battle" / h.FRAME_DIR / "frame_0001.png"
+    image = h.load_image(shot)
+    image[-45:, :] = 0
+    h.save_image(shot, image)
+
+    assert tool.take_box("battle", "auto", (390, 290, 460, 350), root=root) == 0
+    assert (
+        tool.take_box(
+            "battle", "pinned", (390, 290, 460, 350), root=root, viewport=(0, 0, 1600, 900)
+        )
+        == 0
+    )
+
+    boxes = {d.name: d.box for d in h.read_drafts(root / h.DRAFTS_FILE)}
+    assert boxes["pinned"] == boxes["clean"], "钉死视口后应与没有黑条时完全一致"
+    assert boxes["auto"] != boxes["clean"], "自动检测被黑条带偏，框会整体漂"
+
+
 def test_take_box_without_frames(tmp_path):
     assert tool.take_box("battle", "x", (0, 0, 20, 20), root=tmp_path / "empty") == 2
 
